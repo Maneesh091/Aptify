@@ -2,6 +2,19 @@
 
 Modular MERN platform featuring two exam sections (**General Aptitude** and **Course-Specific**), Groq LLM (`openai/gpt-oss-120b`) question generation with MongoDB caching, countdown auto-submit, Student Performance Dashboard, and Admin Control Center.
 
+## System Architecture
+
+```mermaid
+flowchart LR
+    U["Student / Admin"] --> FE["Frontend (React + Tailwind CSS)"]
+    FE -->|"REST API + JWT Cookie"| BE["Backend (Node.js + Express)"]
+    BE -->|"Users, Tests & Attempts"| DB[("MongoDB")]
+    BE -->|"1. Check QuestionCache"| DB
+    BE -->|"2. Cache Miss"| AI["AI_Integration (8000 TPS, Max 1 Retry)"]
+    AI -->|"openai/gpt-oss-120b"| Groq["Groq LLM API"]
+    AI -->|"3. Cache Generated MCQs"| DB
+```
+
 ## Folder Structure
 
 - `AI_Integration/` — Groq API client (`8000` TPS sliding-window limiter, max `1` retry), prompt builder, and JSON validator.
