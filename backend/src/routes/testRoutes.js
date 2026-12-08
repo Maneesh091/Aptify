@@ -5,6 +5,7 @@ import {
   createTopic,
   deleteTest,
   deleteTopic,
+  getDailyThought,
   listTests,
   listTopics,
   togglePublishTest,
@@ -15,6 +16,7 @@ const router = Router();
 
 router.use(requireAuth);
 
+router.get('/thought-of-the-day', getDailyThought);
 router.get('/topics', listTopics);
 router.post('/topics', requireRole('admin'), createTopic);
 router.delete('/topics/:id', requireRole('admin'), deleteTopic);

@@ -3,12 +3,21 @@
 .env.*
 !.env.example
 
-# Dependencies
+# Dependencies & Python virtual environments
 node_modules/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.coverage
+.venv/
+venv/
 
-# Build outputs
+# Build & bundler outputs
 dist/
 build/
+.vite/
+coverage/
 
 # Logs & OS files
 *.log

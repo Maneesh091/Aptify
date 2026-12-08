@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { CalmLoader } from './UiPrimitives.jsx';
 
 // Guards routes by authentication status and optional role requirement.
 export default function ProtectedRoute({ children, allowedRole }) {
@@ -7,8 +8,8 @@ export default function ProtectedRoute({ children, allowedRole }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-400">
-        Loading workspace...
+      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)]">
+        <CalmLoader label="Opening your workspace" sublabel="Checking your account..." />
       </div>
     );
   }
@@ -21,4 +22,3 @@ export default function ProtectedRoute({ children, allowedRole }) {
 
   return children;
 }
-
