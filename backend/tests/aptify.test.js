@@ -1,94 +1,86 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  DEFAULT_GROQ_MODEL,
-  MAX_RETRIES,
-  MAX_TOKENS_PER_SEC,
-  TokenWindowLimiter,
-  requestGroqCompletion,
-} from '../../AI_Integration/groqClient.js';
-import { parseAndValidateQuestions } from '../../AI_Integration/questionValidator.js';
+import { generateQuestions } from '../src/services/aiServiceClient.js';
 import { normalizeTopicKey, resolveQuestionsWithCache } from '../src/services/questionCacheHelper.js';
+import { resolveDailyThought } from '../src/services/thoughtService.js';
+import { mergeAnswerList } from '../src/controllers/attemptController.js';
 import { gradeAttempt, isAttemptExpired, sanitizeQuestionsForStudent } from '../src/services/gradingService.js';
 
-test('Groq defaults match openai/gpt-oss-120b, 8000 TPS limit, and 1 max retry', () => {
-  assert.equal(DEFAULT_GROQ_MODEL, 'openai/gpt-oss-120b');
-  assert.equal(MAX_TOKENS_PER_SEC, 8000);
-  assert.equal(MAX_RETRIES, 1);
-});
+test('aiServiceClient posts topic, difficulty, count, and excludeQuestions to Python service', async () => {
+  let seenUrl = '';
+  let seenBody = null;
 
-test('requestGroqCompletion retries at most once on failure and succeeds on retry', async () => {
-  let calls = 0;
-  const mockFetch = async () => {
-    calls += 1;
-    if (calls === 1) {
-      return { ok: false, status: 503, text: async () => 'temporary error' };
-    }
+  const mockFetch = async (url, init) => {
+    seenUrl = url;
+    seenBody = JSON.parse(init.body);
     return {
       ok: true,
       json: async () => ({
-        choices: [
+        model: 'openai/gpt-oss-120b',
+        questions: [
           {
-            message: {
-              content: JSON.stringify({
-                questions: [
-                  {
-                    questionText: 'What is 2 + 2?',
-                    options: ['3', '4', '5', '6'],
-                    correctOptionIndex: 1,
-                    explanation: '2 + 2 equals 4.',
-                  },
-                ],
-              }),
-            },
+            questionText: 'What is 2 + 2?',
+            options: ['3', '4', '5', '6'],
+            correctOptionIndex: 1,
+            explanation: '2 + 2 equals 4.',
           },
         ],
       }),
     };
   };
 
-  const limiter = new TokenWindowLimiter(8000);
-  const parsed = await requestGroqCompletion({
-    apiKey: 'test-key',
-    systemPrompt: 'sys',
-    userPrompt: 'usr',
-    maxTokens: 500,
+  const result = await generateQuestions({
+    section: 'general',
+    topicLabel: 'Quantitative Analysis',
+    difficulty: 'easy',
+    count: 1,
+    excludeQuestions: ['What is 1 + 1?'],
+    serviceUrl: 'http://127.0.0.1:8000/',
     fetchFn: mockFetch,
-    limiter,
-    parseFn: parseAndValidateQuestions,
   });
 
-  assert.equal(calls, 2);
-  assert.equal(parsed.length, 1);
-  assert.equal(parsed[0].correctOptionIndex, 1);
+  assert.equal(seenUrl, 'http://127.0.0.1:8000/generate');
+  assert.deepEqual(seenBody, {
+    section: 'general',
+    topicLabel: 'Quantitative Analysis',
+    difficulty: 'easy',
+    count: 1,
+    excludeQuestions: ['What is 1 + 1?'],
+  });
+  assert.equal(result.questions.length, 1);
+  assert.equal(result.model, 'openai/gpt-oss-120b');
 });
 
-test('requestGroqCompletion stops after 1 retry when errors persist', async () => {
-  let calls = 0;
-  const failingFetch = async () => {
-    calls += 1;
-    return { ok: false, status: 429, text: async () => 'rate limit' };
-  };
-
-  const limiter = new TokenWindowLimiter(8000);
+test('aiServiceClient surfaces clear error when Python service fails or is unreachable', async () => {
   await assert.rejects(
     () =>
-      requestGroqCompletion({
-        apiKey: 'test-key',
-        systemPrompt: 'sys',
-        userPrompt: 'usr',
-        maxTokens: 500,
-        fetchFn: failingFetch,
-        limiter,
+      generateQuestions({
+        section: 'course',
+        topicLabel: 'DBMS',
+        fetchFn: async () => ({
+          ok: false,
+          status: 502,
+          json: async () => ({ detail: 'GROQ_API_KEY is missing' }),
+        }),
       }),
-    /Groq API error \(429\)/
+    /GROQ_API_KEY is missing/
   );
 
-  assert.equal(calls, 2);
+  await assert.rejects(
+    () =>
+      generateQuestions({
+        section: 'course',
+        topicLabel: 'DBMS',
+        fetchFn: async () => {
+          throw new Error('ECONNREFUSED');
+        },
+      }),
+    /Python AI service unreachable/
+  );
 });
 
-test('getQuestionsForExam serves from MongoDB cache first without calling Groq', async () => {
-  let groqCalled = false;
+test('getQuestionsForExam serves from MongoDB cache first without calling Python AI', async () => {
+  let aiCalled = false;
   const fakeDocs = Array.from({ length: 6 }, (_, i) => ({
     questionText: `Cached Q${i}`,
     options: ['A', 'B', 'C', 'D'],
@@ -107,15 +99,100 @@ test('getQuestionsForExam serves from MongoDB cache first without calling Groq',
     count: 4,
     cacheModel: fakeCacheModel,
     generatorFn: async () => {
-      groqCalled = true;
-      return { questions: [], model: DEFAULT_GROQ_MODEL };
+      aiCalled = true;
+      return { questions: [], model: 'openai/gpt-oss-120b' };
     },
   });
 
-  assert.equal(groqCalled, false);
+  assert.equal(aiCalled, false);
   assert.equal(result.source, 'cache');
   assert.equal(result.questions.length, 4);
   assert.equal(normalizeTopicKey('Data Structures & Algorithms'), 'data-structures-algorithms');
+});
+
+test('resolveQuestionsWithCache passes existing questions as excludeQuestions and deduplicates inserts', async () => {
+  const stored = [];
+  let seenInput = null;
+
+  const fakeCacheModel = {
+    find: () => ({
+      lean: async () => [
+        { questionText: 'C1', options: ['A', 'B', 'C', 'D'], correctOptionIndex: 0, explanation: 'e1' },
+        { questionText: 'C2', options: ['A', 'B', 'C', 'D'], correctOptionIndex: 1, explanation: 'e2' },
+      ],
+    }),
+    insertMany: async (docs) => {
+      stored.push(...docs);
+      return docs;
+    },
+  };
+
+  const result = await resolveQuestionsWithCache({
+    section: 'course',
+    topicLabel: 'Operating Systems',
+    difficulty: 'hard',
+    count: 5,
+    cacheModel: fakeCacheModel,
+    generatorFn: async (input) => {
+      seenInput = input;
+      return {
+        model: 'openai/gpt-oss-120b',
+        questions: [
+          { questionText: 'C1', options: ['A', 'B', 'C', 'D'], correctOptionIndex: 0, explanation: 'dup' },
+          ...Array.from({ length: 3 }, (_, i) => ({
+            questionText: `G${i}`,
+            options: ['A', 'B', 'C', 'D'],
+            correctOptionIndex: 2,
+            explanation: 'e',
+          })),
+        ],
+      };
+    },
+  });
+
+  assert.equal(seenInput.count, 3);
+  assert.deepEqual(seenInput.excludeQuestions, ['C1', 'C2']);
+  assert.equal(stored.length, 3);
+  assert.equal(stored[0].topicKey, 'operating-systems');
+  assert.equal(result.source, 'mixed');
+  assert.equal(result.questions.length, 5);
+});
+
+test('resolveQuestionsWithCache forwards existing stems even when forceRefresh is true', async () => {
+  let seenExclude = null;
+  const fakeCacheModel = {
+    find: () => ({
+      lean: async () => [
+        { questionText: 'Old Q1', options: ['A', 'B', 'C', 'D'], correctOptionIndex: 0, explanation: 'e' },
+      ],
+    }),
+    insertMany: async (docs) => docs,
+  };
+
+  const result = await resolveQuestionsWithCache({
+    section: 'general',
+    topicLabel: 'Verbal Aptitude',
+    difficulty: 'medium',
+    count: 2,
+    forceRefresh: true,
+    cacheModel: fakeCacheModel,
+    generatorFn: async ({ excludeQuestions, count }) => {
+      seenExclude = excludeQuestions;
+      return {
+        model: 'openai/gpt-oss-120b',
+        questions: Array.from({ length: count }, (_, i) => ({
+          questionText: `Fresh Q${i}`,
+          options: ['A', 'B', 'C', 'D'],
+          correctOptionIndex: 1,
+          explanation: 'e',
+        })),
+      };
+    },
+  });
+
+  assert.deepEqual(seenExclude, ['Old Q1']);
+  assert.equal(result.source, 'groq');
+  assert.equal(result.questions.length, 2);
 });
 
 test('gradingService strips answer keys for active tests and grades + checks expiry', () => {
@@ -146,93 +223,51 @@ test('gradingService strips answer keys for active tests and grades + checks exp
   assert.equal(isAttemptExpired(startedAt, startedAt.getTime() + 3000), true);
 });
 
+test('resolveDailyThought preserves one unique thought per date without repeating recent days', async () => {
+  const store = new Map([
+    ['2026-12-07', { dateKey: '2026-12-07', thought: 'Yesterday unique thought', author: 'Study Note' }],
+  ]);
 
-test('resolveQuestionsWithCache calls Groq only for missing questions and caches them', async () => {
-  const stored = [];
-  let requestedCount = 0;
-
-  const fakeCacheModel = {
+  const fakeModel = {
+    findOne: ({ dateKey }) => ({ lean: async () => store.get(dateKey) || null }),
     find: () => ({
-      lean: async () => [
-        { questionText: 'C1', options: ['A', 'B', 'C', 'D'], correctOptionIndex: 0, explanation: 'e1' },
-        { questionText: 'C2', options: ['A', 'B', 'C', 'D'], correctOptionIndex: 1, explanation: 'e2' },
-      ],
+      sort: () => ({
+        limit: () => ({ lean: async () => Array.from(store.values()) }),
+      }),
     }),
-    insertMany: async (docs) => {
-      stored.push(...docs);
-      return docs;
+    findOneAndUpdate: async ({ dateKey }, update) => {
+      if (!store.has(dateKey)) store.set(dateKey, update.$setOnInsert);
+      return store.get(dateKey);
     },
   };
 
-  const result = await resolveQuestionsWithCache({
-    section: 'course',
-    topicLabel: 'Operating Systems',
-    difficulty: 'hard',
-    count: 5,
-    cacheModel: fakeCacheModel,
-    generatorFn: async ({ count }) => {
-      requestedCount = count;
-      return {
-        model: DEFAULT_GROQ_MODEL,
-        questions: Array.from({ length: count }, (_, i) => ({
-          questionText: `G${i}`,
-          options: ['A', 'B', 'C', 'D'],
-          correctOptionIndex: 2,
-          explanation: 'e',
-        })),
-      };
-    },
-  });
+  const bank = [
+    { thought: 'Yesterday unique thought', author: 'Study Note' },
+    { thought: 'Day two unique thought', author: 'Study Note' },
+    { thought: 'Day three unique thought', author: 'Study Note' },
+  ];
 
-  assert.equal(requestedCount, 3);
-  assert.equal(stored.length, 3);
-  assert.equal(stored[0].topicKey, 'operating-systems');
-  assert.equal(result.source, 'mixed');
-  assert.equal(result.questions.length, 5);
+  const day1 = await resolveDailyThought({ dateKey: '2026-12-08', thoughtModel: fakeModel, thoughtsBank: bank });
+  const day1Again = await resolveDailyThought({ dateKey: '2026-12-08', thoughtModel: fakeModel, thoughtsBank: bank });
+  const day2 = await resolveDailyThought({ dateKey: '2026-12-09', thoughtModel: fakeModel, thoughtsBank: bank });
+
+  assert.notEqual(day1.thought, 'Yesterday unique thought');
+  assert.equal(day1Again.thought, day1.thought);
+  assert.notEqual(day2.thought, day1.thought);
+  assert.notEqual(day2.thought, 'Yesterday unique thought');
 });
 
-test('requestGroqCompletion sends reasoning_effort low & max_completion_tokens for gpt-oss and recovers from 400 json_validate_failed in 1 retry', async () => {
-  const seenBodies = [];
-  const mockFetch = async (_url, init) => {
-    const body = JSON.parse(init.body);
-    seenBodies.push(body);
-    if (seenBodies.length === 1) {
-      return {
-        ok: false,
-        status: 400,
-        text: async () => '{"error":{"code":"json_validate_failed","failed_generation":""}}',
-      };
-    }
-    return {
-      ok: true,
-      json: async () => ({
-        choices: [
-          {
-            message: {
-              content: '```json\n{"questions":[{"questionText":"Q?","options":["A","B","C","D"],"correctOptionIndex":0,"explanation":"Ok"}]}\n```',
-            },
-          },
-        ],
-      }),
-    };
-  };
-
-  const limiter = new TokenWindowLimiter(8000);
-  const parsed = await requestGroqCompletion({
-    apiKey: 'test-key',
-    model: 'openai/gpt-oss-120b',
-    systemPrompt: 'Output valid JSON object',
-    userPrompt: 'Generate 1 question',
-    maxTokens: 3550,
-    fetchFn: mockFetch,
-    limiter,
-    parseFn: parseAndValidateQuestions,
-  });
-
-  assert.equal(seenBodies.length, 2);
-  assert.equal(seenBodies[0].reasoning_effort, 'low');
-  assert.equal(seenBodies[0].max_completion_tokens, 3550);
-  assert.deepEqual(seenBodies[0].response_format, { type: 'json_object' });
-  assert.equal(seenBodies[1].response_format, undefined);
-  assert.equal(parsed.length, 1);
+test('mergeAnswerList updates answers and deletes entries when selectedOptionIndex is null', () => {
+  const initial = [
+    { questionId: 'q1', selectedOptionIndex: 0 },
+    { questionId: 'q2', selectedOptionIndex: 2 },
+  ];
+  const merged = mergeAnswerList(initial, [
+    { questionId: 'q1', selectedOptionIndex: null },
+    { questionId: 'q3', selectedOptionIndex: 1 },
+  ]);
+  assert.deepEqual(merged, [
+    { questionId: 'q2', selectedOptionIndex: 2 },
+    { questionId: 'q3', selectedOptionIndex: 1 },
+  ]);
 });

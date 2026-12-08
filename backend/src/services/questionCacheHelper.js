@@ -1,4 +1,4 @@
-import { generateQuestions } from '../../../AI_Integration/index.js';
+import { generateQuestions } from './aiServiceClient.js';
 
 // Normalizes topic/course names into consistent cache lookup slugs.
 export function normalizeTopicKey(label = '') {
@@ -7,6 +7,10 @@ export function normalizeTopicKey(label = '') {
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+function normalizeQuestionStem(text = '') {
+  return String(text).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 // Fisher-Yates shuffle returning up to `count` random items.
@@ -28,7 +32,7 @@ function toQuestionSnapshot(q) {
   };
 }
 
-// Serves shuffled questions from cache first, calling Groq only for missing gaps.
+// Serves shuffled questions from cache first, calling Python AI only for missing gaps.
 export async function resolveQuestionsWithCache({
   section,
   topicLabel,
@@ -41,9 +45,8 @@ export async function resolveQuestionsWithCache({
   const topicKey = normalizeTopicKey(topicLabel);
   if (!topicKey) throw new Error('Valid topic or course name is required');
 
-  const cached = forceRefresh
-    ? []
-    : await cacheModel.find({ section, topicKey, difficulty }).lean();
+  const existing = await cacheModel.find({ section, topicKey, difficulty }).lean();
+  const cached = forceRefresh ? [] : existing;
 
   if (cached.length >= count) {
     return {
@@ -53,26 +56,39 @@ export async function resolveQuestionsWithCache({
   }
 
   const missingCount = count - cached.length;
+  const excludeQuestions = existing.map((q) => q.questionText).filter(Boolean);
+  const seenStems = new Set(excludeQuestions.map(normalizeQuestionStem));
+
   const { questions: generated, model } = await generatorFn({
     section,
     topicLabel,
     difficulty,
     count: missingCount,
+    excludeQuestions,
   });
 
-  const savedDocs = await cacheModel.insertMany(
-    generated.map((q) => ({
-      section,
-      topicKey,
-      topicLabel: topicLabel.trim(),
-      difficulty,
-      questionText: q.questionText,
-      options: q.options,
-      correctOptionIndex: q.correctOptionIndex,
-      explanation: q.explanation,
-      model,
-    }))
-  );
+  const uniqueGenerated = generated.filter((q) => {
+    const stem = normalizeQuestionStem(q.questionText);
+    if (!stem || seenStems.has(stem)) return false;
+    seenStems.add(stem);
+    return true;
+  });
+
+  const savedDocs = uniqueGenerated.length
+    ? await cacheModel.insertMany(
+        uniqueGenerated.map((q) => ({
+          section,
+          topicKey,
+          topicLabel: topicLabel.trim(),
+          difficulty,
+          questionText: q.questionText,
+          options: q.options,
+          correctOptionIndex: q.correctOptionIndex,
+          explanation: q.explanation,
+          model,
+        }))
+      )
+    : [];
 
   const combined = [
     ...cached,
@@ -84,4 +100,3 @@ export async function resolveQuestionsWithCache({
     source: cached.length > 0 ? 'mixed' : 'groq',
   };
 }
-

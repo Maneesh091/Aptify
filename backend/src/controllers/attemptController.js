@@ -5,11 +5,16 @@ import { gradeAttempt, isAttemptExpired, sanitizeQuestionsForStudent } from '../
 
 const inFlightStarts = new Map();
 
-function mergeAnswerList(existing = [], incoming = []) {
+export function mergeAnswerList(existing = [], incoming = []) {
   const answerMap = new Map(existing.map((a) => [String(a.questionId), a.selectedOptionIndex]));
   for (const item of incoming) {
+    if (!item?.questionId) continue;
+    if (item.selectedOptionIndex === null || item.selectedOptionIndex === undefined) {
+      answerMap.delete(String(item.questionId));
+      continue;
+    }
     const idx = Number(item.selectedOptionIndex);
-    if (item.questionId && Number.isInteger(idx) && idx >= 0 && idx <= 3) {
+    if (Number.isInteger(idx) && idx >= 0 && idx <= 3) {
       answerMap.set(String(item.questionId), idx);
     }
   }

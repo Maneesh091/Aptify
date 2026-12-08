@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Server-synced countdown timer that fires onExpire once when time hits 00:00.
+// Server-synced countdown timer in calm editorial styling.
 export default function Timer({ expiresAt, onExpire }) {
   const [secondsLeft, setSecondsLeft] = useState(() =>
     Math.max(0, Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000))
@@ -30,15 +30,22 @@ export default function Timer({ expiresAt, onExpire }) {
 
   return (
     <div
-      className={`font-mono-timer flex items-center gap-2 rounded-xl border px-3.5 py-1.5 text-sm font-bold transition ${
-        isCritical
-          ? 'animate-pulse border-rose-500/60 bg-rose-500/15 text-rose-300'
-          : 'border-indigo-500/40 bg-indigo-500/10 text-indigo-200'
+      className={`font-mono-timer flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors duration-300 ${
+        isCritical ? 'animate-pulse' : ''
       }`}
+      style={{
+        backgroundColor: isCritical ? 'var(--danger-soft)' : 'var(--bg-subtle)',
+        borderColor: isCritical ? 'var(--danger)' : 'var(--border-hairline)',
+        color: isCritical ? 'var(--danger)' : 'var(--text-primary)',
+      }}
     >
-      <span className={`h-2 w-2 rounded-full ${isCritical ? 'bg-rose-400' : 'bg-emerald-400'}`} />
-      <span>{mins}:{secs}</span>
+      <span
+        className="h-2 w-2 rounded-full"
+        style={{ backgroundColor: isCritical ? 'var(--danger)' : 'var(--success)' }}
+      />
+      <span>
+        {mins}:{secs}
+      </span>
     </div>
   );
 }
-

@@ -2,6 +2,19 @@ import Topic from '../models/Topic.js';
 import Test from '../models/Test.js';
 import Attempt from '../models/Attempt.js';
 import { getQuestionsForExam, normalizeTopicKey } from '../services/questionService.js';
+import { formatDateKey, resolveDailyThought } from '../services/thoughtService.js';
+
+// Returns the preserved Thought of the Day for the requested date (no LLM call).
+export async function getDailyThought(req, res, next) {
+  try {
+    const rawDate = String(req.query.date || '').trim();
+    const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : formatDateKey();
+    const result = await resolveDailyThought({ dateKey });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
 
 // Lists active topics/courses, optionally filtered by section ('general' | 'course').
 export async function listTopics(req, res, next) {
