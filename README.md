@@ -1,8 +1,8 @@
-# Aptify — MERN + LangChain Groq AI Aptitude Platform (v2.0)
+# Aptify — MERN + LangChain Groq AI Practice Platform
 
-Modular MERN platform featuring two exam sections (**General Aptitude** and **Course-Specific**), a pure-Python **FastAPI + LangChain** (`langchain-groq`) question generation service (`openai/gpt-oss-120b` primary with `openai/gpt-oss-20b` fallback) with MongoDB caching, a Warm Light/Dark editorial UI, interactive 3D Topic Mastery Web, timed exam tools, and an Admin Control Center.
+Modular MERN assessment platform featuring a **unified subject practice & scheduled tests workspace**, a pure-Python **FastAPI + LangChain** (`langchain-groq`) two-stage question generation service (`openai/gpt-oss-120b` primary with `openai/gpt-oss-20b` fallback) with MongoDB caching, a Warm Light/Dark editorial UI with radial theme transitions, interactive 3D Topic Mastery Web, timed exam runner tools, and an Admin Control Center.
 
-> For a deep dive into the Python/LangChain AI microservice internals, see [AI_documentation.md](./AI_documentation.md).
+> For a deep dive into the Python/LangChain AI microservice internals, see [AI_documentation.md](./AI_documentation.md). Also see [CHANGE.md](./CHANGE.md) and [UPDATE.md](./UPDATE.md) for recent changes and setup notes.
 
 ## System Architecture
 
@@ -11,29 +11,30 @@ flowchart LR
     U["Student / Admin"] --> FE["Frontend (React + Tailwind CSS)"]
     FE -->|"REST API + JWT Cookie"| BE["Backend (Node.js + Express)"]
     BE -->|"Users, Tests, Attempts & DailyThought"| DB[("MongoDB")]
-    BE -->|"1. Check QuestionCache"| DB
+    BE -->|"1. Check QuestionCache (topicKey + difficulty)"| DB
     BE -->|"2. Cache Miss + excludeQuestions (HTTP)"| AI["AI_Integration (Python + FastAPI + LangChain)"]
-    AI -->|"Primary: openai/gpt-oss-120b<br/>Fallback: openai/gpt-oss-20b"| Groq["Groq LLM API"]
+    AI -->|"Two-Stage: SubtopicPlan → QuestionBatch<br/>Primary: openai/gpt-oss-120b · Fallback: openai/gpt-oss-20b"| Groq["Groq LLM API"]
     AI -->|"3. Cache Unique MCQs"| DB
 ```
 
-## Key Features (v2.0)
+## Key Features
 
-- **Pure-Python LangChain AI Microservice**: Generates schema-validated, non-repeating MCQs tailored to section, topic, and difficulty (`easy` / `medium` / `hard`) with automatic fallback to `openai/gpt-oss-20b` and shared rate limiting.
-- **Classic Editorial UI + Dual Themes**: Warm Light (parchment) and Warm Dark (charcoal) themes, collapsible floating sidebar (`Ctrl/Cmd + B`), dedicated section routes, styled expanders, and confirmation warnings before crucial actions.
-- **Interactive 3D Topic Mastery Web & Daily Reflection**: 360° orbitable 3D radar prism comparing average vs. best subject scores, paired with a zero-LLM curated **Thought of the Day** preserved uniquely per calendar date.
-- **Focused Timed Exam Runner**: Countdown auto-submit, **Mark for Review** (`M`), **Clear Choice**, **Option Elimination** (`×` / right-click), `A-`/`A+` text scaling, live Answered/Unanswered/Marked navigator filters, and instant result breakdowns.
+- **Unified Subject Flow**: Students pick any subject, difficulty (**Easy** green / **Medium** yellow / **Hard** red), question count, and preset time limit in one unified `/dashboard/practice` workspace, with legacy `/dashboard/general` and `/dashboard/course` routes redirecting smoothly.
+- **Two-Stage LangChain AI Microservice**: Plans distinct non-overlapping subtopics (`SubtopicPlan`) before authoring schema-validated MCQs (`QuestionBatch`) tailored to the requested subject and difficulty (`easy` / `medium` / `hard`), with `openai/gpt-oss-20b` fallback and shared rate limiting.
+- **Responsive Editorial UI + Smooth Transitions**: Warm Light (parchment) and Warm Dark (charcoal) themes with circular View Transitions radial reveal, animated 3-line navigation toggle, collapsible floating sidebar (`Ctrl/Cmd + B`), click-to-top Aptify emblem/brand, mobile sticky scroll-stacked scheduled test cards, and minimalist confirmation modals.
+- **Verified Onboarding & Analytics**: 6-digit email OTP verification for new accounts, 360° orbitable **3D Topic Mastery Web**, zero-LLM daily **Thought of the Day**, and report cards with score-tier rings and segmented **Score Breakdown** bars.
+- **Focused Timed Exam Runner**: Countdown auto-submit, **Mark for Review** (`M`), **Clear Choice**, **Option Elimination** (`×` / right-click), `A-`/`A+` text scaling, collapsible mobile Question Navigator, and instant answer reviews.
 
 ## Folder Structure
 
-- `AI_Integration/` — Pure Python FastAPI + LangChain (`langchain-groq`) microservice with Pydantic schema validation, difficulty rubrics, varied question angles, and anti-repeat filtering. See [AI_documentation.md](./AI_documentation.md).
-- `backend/` — Express.js + Mongoose API, JWT cookie auth, cache-first question service, curated daily thought service, and grading engine.
+- `AI_Integration/` — Pure Python FastAPI + LangChain (`langchain-groq`) two-stage microservice with Pydantic validation and anti-repeat filtering. See [AI_documentation.md](./AI_documentation.md).
+- `backend/` — Express.js + Mongoose API, JWT cookie auth, 6-digit SMTP email OTP verification, cache-first question service, curated daily thought service, and grading engine.
 - `frontend/` — React 19 + Vite + Tailwind CSS v4 client.
 
 ## Quick Setup
 
 1. **Configure Environment (`.env` or `backend/.env`)**:
-   Copy `backend/.env.example` to `.env` (repo root) or `backend/.env` and set your `MONGO_URI`, `JWT_SECRET`, `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_FALLBACK_MODEL`, and `AI_SERVICE_URL`.
+   Copy `backend/.env.example` to `.env` (repo root) or `backend/.env` and set `MONGO_URI`, `JWT_SECRET`, `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_FALLBACK_MODEL`, `AI_SERVICE_URL`, and `SMTP_*` keys for email OTP verification.
 
 2. **Install Dependencies**:
    ```powershell

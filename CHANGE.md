@@ -1,10 +1,30 @@
 # Recent Changes (`CHANGE.md`)
 
-Summary of all recent changes made on top of commit `96cc10e` (`Version 2.0`), organized by feature area for quick developer onboarding.
+Summary of recent updates on `uday-dev`, organized by milestone from latest to earlier.
 
 ---
 
-## 1. 6-Digit Email OTP Verification for New Accounts
+## 0. Unified Subject Flow, Two-Stage AI Pipeline & UI Enhancements
+
+### AI & Backend (`AI_Integration/`, `backend/`)
+- **[AI_Integration/generator.py](AI_Integration/generator.py)** & **[AI_Integration/app.py](AI_Integration/app.py)**: Replaced the section-based prompt with a two-stage LangChain LCEL pipeline (`PLAN_PROMPT` + `SubtopicPlan` → `AUTHOR_PROMPT` + `QuestionBatch`) and removed `section` from `POST /generate`.
+- **[backend/src/models/](backend/src/models/)** (`Topic.js`, `Test.js`, `QuestionCache.js`): Relaxed `section` (`enum: ['general', 'course', 'unified'], default: 'unified'`) and indexed `QuestionCache` on `{ topicKey: 1, difficulty: 1 }`.
+- **[backend/src/services/](backend/src/services/)** & **[backend/src/controllers/](backend/src/controllers/)** (`aiServiceClient.js`, `questionCacheHelper.js`, `testController.js`, `adminController.js`): Unified subject-only question generation and cache lookup, and updated `createOnDemandExam` to save clean subject titles without `(easy)/(medium)/(hard)` tags.
+
+### Frontend (`frontend/`)
+- **Unified Subject Practice ([App.jsx](frontend/src/App.jsx), [StudentLayout.jsx](frontend/src/pages/StudentLayout.jsx), [StudentSectionPage.jsx](frontend/src/pages/StudentSectionPage.jsx))**: Merged General Aptitude and Course-Specific into `/dashboard/practice` (`Practice & Scheduled Tests`) with preset duration options (`5`–`45 min`), redirecting legacy `/dashboard/general` and `/dashboard/course` routes.
+- **Responsive Mobile Layouts**: Added sticky scroll-stacked scheduled test cards (`MobileStackedTests`) where incoming cards glide over previous cards as earlier cards smoothly scale and fade, a collapsible mobile `<Expander>` Question Navigator ([TestRunnerPage.jsx](frontend/src/pages/TestRunnerPage.jsx)), and mobile card stacks replacing wide tables in [StudentHistoryPage.jsx](frontend/src/pages/StudentHistoryPage.jsx), [AdminDashboard.jsx](frontend/src/pages/AdminDashboard.jsx), and [AdminStudentsPage.jsx](frontend/src/pages/AdminStudentsPage.jsx).
+- **UI & Theme Polish ([ThemeContext.jsx](frontend/src/context/ThemeContext.jsx), [UiPrimitives.jsx](frontend/src/components/UiPrimitives.jsx), [index.css](frontend/src/index.css), [AuthPage.jsx](frontend/src/pages/AuthPage.jsx), [HomePage.jsx](frontend/src/pages/HomePage.jsx), [PerformancePage.jsx](frontend/src/pages/PerformancePage.jsx))**:
+  - Warm Light (parchment) & Warm Dark (charcoal) themes with View Transitions circular radial reveal from `<ThemeToggle>`.
+  - Single-column decluttered [AuthPage.jsx](frontend/src/pages/AuthPage.jsx), `<Reveal>` scroll transitions on [HomePage.jsx](frontend/src/pages/HomePage.jsx), and animated 3-line `<HamburgerButton>` drawers.
+  - Semantic Green / Yellow / Red `<DifficultyBadge>` (`Easy` / `Medium` / `Hard`) and `cleanTestTitle()` stripping legacy difficulty suffixes.
+  - Triangle-free `<ConfirmDialog>` using a slim accent strip + pulsing beacon pill, click-to-top Aptify `[A]` emblem/name (`scrollToPageTop()`), and tiered score ring + segmented **Score Breakdown** bar on [PerformancePage.jsx](frontend/src/pages/PerformancePage.jsx).
+
+> Verification: `pytest AI_Integration/tests/ -v` (**5 passed**), `npm --prefix backend test` (**9 passed**), `npm --prefix frontend run build` (**61 modules built**).
+
+---
+
+## 1. 6-Digit Email OTP Verification for New Accounts (Prior Milestone)
 
 New users must verify their email with a 6-digit one-time passcode before their account is created in MongoDB.
 
