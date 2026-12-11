@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Timer from '../components/Timer.jsx';
-import { CalmLoader, ConfirmDialog, ThemeToggle } from '../components/UiPrimitives.jsx';
+import { CalmLoader, ConfirmDialog, Expander, ThemeToggle, cleanTestTitle } from '../components/UiPrimitives.jsx';
 import { api } from '../api/client.js';
 
 const FONT_STEM_CLASSES = ['text-xl sm:text-2xl', 'text-2xl sm:text-[1.65rem]', 'text-[1.65rem] sm:text-3xl'];
@@ -244,20 +244,140 @@ export default function TestRunnerPage() {
     }
   }
 
+  const navigatorContent = (
+    <>
+      <div className="grid grid-cols-3 gap-2">
+        <div className="surface-subtle rounded-xl px-2.5 py-2 text-center">
+          <p className="font-mono-timer text-base font-semibold" style={{ color: 'var(--success)' }}>
+            {answeredCount}
+          </p>
+          <p className="text-[10px] font-medium text-[var(--text-secondary)]">Answered</p>
+        </div>
+        <div className="surface-subtle rounded-xl px-2.5 py-2 text-center">
+          <p className="font-mono-timer text-base font-semibold text-[var(--text-primary)]">{unansweredCount}</p>
+          <p className="text-[10px] font-medium text-[var(--text-secondary)]">Unanswered</p>
+        </div>
+        <div className="surface-subtle rounded-xl px-2.5 py-2 text-center">
+          <p className="font-mono-timer text-base font-semibold" style={{ color: 'var(--warning)' }}>
+            {markedCount}
+          </p>
+          <p className="text-[10px] font-medium text-[var(--text-secondary)]">Marked</p>
+        </div>
+      </div>
+
+      <div className="surface-subtle mt-4 grid grid-cols-3 rounded-xl p-1 text-[11px] font-medium">
+        {[
+          { id: 'all', label: `All (${questions.length})` },
+          { id: 'unanswered', label: `Left (${unansweredCount})` },
+          { id: 'marked', label: `Marked (${markedCount})` },
+        ].map((tab) => {
+          const active = paletteFilter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setPaletteFilter(tab.id)}
+              className="cursor-pointer rounded-lg py-1.5 transition"
+              style={
+                active
+                  ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', boxShadow: 'var(--shadow-card)' }
+                  : { color: 'var(--text-secondary)' }
+              }
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {filteredQuestions.length === 0 ? (
+        <div className="surface-subtle mt-4 rounded-xl px-3 py-5 text-center text-xs text-[var(--text-secondary)]">
+          {paletteFilter === 'marked' ? 'No questions marked for review.' : 'All questions have been answered.'}
+        </div>
+      ) : (
+        <div className="mt-4 grid grid-cols-5 gap-2">
+          {filteredQuestions.map(({ q, idx }) => {
+            const isAnswered = answers[q._id] !== undefined;
+            const isMarked = Boolean(markedIds[q._id]);
+            const isCurrent = idx === currentIdx;
+            return (
+              <button
+                key={q._id}
+                type="button"
+                onClick={() => setCurrentIdx(idx)}
+                className="relative h-9 cursor-pointer rounded-lg border font-mono-timer text-xs font-semibold transition"
+                style={
+                  isCurrent
+                    ? {
+                        backgroundColor: 'var(--accent)',
+                        borderColor: 'var(--accent)',
+                        color: 'var(--accent-ink)',
+                      }
+                    : isAnswered
+                    ? {
+                        backgroundColor: 'var(--success-soft)',
+                        borderColor: 'var(--success)',
+                        color: 'var(--success)',
+                      }
+                    : {
+                        backgroundColor: 'var(--bg-canvas)',
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--text-secondary)',
+                      }
+                }
+              >
+                {idx + 1}
+                {isMarked && (
+                  <span
+                    title="Marked for review"
+                    className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-[var(--bg-surface)]"
+                    style={{ backgroundColor: 'var(--warning)' }}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {(unansweredCount > 0 || markedCount > 0) && (
+        <div className="mt-4 flex flex-col gap-1.5 border-t border-[var(--border-hairline)] pt-3">
+          {unansweredCount > 0 && (
+            <button
+              type="button"
+              onClick={() => jumpToNextMatching((q) => answers[q._id] === undefined)}
+              className="cursor-pointer rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              Jump to next unanswered →
+            </button>
+          )}
+          {markedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => jumpToNextMatching((q) => Boolean(markedIds[q._id]))}
+              className="cursor-pointer rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition hover:bg-[var(--warning-soft)]"
+              style={{ color: 'var(--warning)' }}
+            >
+              Jump to next marked for review →
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <header className="sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap sm:px-6">
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-[var(--text-secondary)]">
-              {exam.section === 'general' ? 'General Aptitude' : 'Course-Specific'} · {exam.topicLabel}
-            </p>
-            <h1 className="truncate font-serif-display text-lg font-semibold text-[var(--text-primary)] sm:text-xl">
-              {exam.testTitle}
+            <p className="truncate text-xs font-medium text-[var(--text-secondary)]">{exam.topicLabel}</p>
+            <h1 className="truncate font-serif-display text-base font-semibold text-[var(--text-primary)] sm:text-xl">
+              {cleanTestTitle(exam.testTitle)}
             </h1>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             {saveState !== 'idle' && (
               <span
                 className="hidden items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-medium sm:inline-flex"
@@ -304,7 +424,16 @@ export default function TestRunnerPage() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-12">
+      <main className="mx-auto grid max-w-6xl gap-5 px-4 py-6 sm:px-6 lg:grid-cols-12 lg:gap-6 lg:py-8">
+        <div className="lg:hidden">
+          <Expander
+            title="Question Navigator"
+            subtitle={`Answered ${answeredCount}/${questions.length} · Marked ${markedCount}`}
+          >
+            {navigatorContent}
+          </Expander>
+        </div>
+
         <div className="lg:col-span-8">
           {currentQuestion && (
             <div key={currentQuestion._id} className="surface-card animate-question rounded-2xl p-6 sm:p-8">
@@ -504,129 +633,12 @@ export default function TestRunnerPage() {
           </p>
         </div>
 
-        <aside className="surface-card h-fit rounded-2xl p-5 lg:sticky lg:top-24 lg:col-span-4">
-          <div className="flex items-center justify-between">
+        <aside className="surface-card hidden h-fit rounded-2xl p-5 lg:sticky lg:top-24 lg:col-span-4 lg:block">
+          <div className="mb-4 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-[var(--text-primary)]">Question Navigator</h3>
             <span className="font-mono-timer text-xs text-[var(--text-secondary)]">{progressPct}% done</span>
           </div>
-
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            <div className="surface-subtle rounded-xl px-2.5 py-2 text-center">
-              <p className="font-mono-timer text-base font-semibold" style={{ color: 'var(--success)' }}>
-                {answeredCount}
-              </p>
-              <p className="text-[10px] font-medium text-[var(--text-secondary)]">Answered</p>
-            </div>
-            <div className="surface-subtle rounded-xl px-2.5 py-2 text-center">
-              <p className="font-mono-timer text-base font-semibold text-[var(--text-primary)]">{unansweredCount}</p>
-              <p className="text-[10px] font-medium text-[var(--text-secondary)]">Unanswered</p>
-            </div>
-            <div className="surface-subtle rounded-xl px-2.5 py-2 text-center">
-              <p className="font-mono-timer text-base font-semibold" style={{ color: 'var(--warning)' }}>
-                {markedCount}
-              </p>
-              <p className="text-[10px] font-medium text-[var(--text-secondary)]">Marked</p>
-            </div>
-          </div>
-
-          <div className="surface-subtle mt-4 grid grid-cols-3 rounded-xl p-1 text-[11px] font-medium">
-            {[
-              { id: 'all', label: `All (${questions.length})` },
-              { id: 'unanswered', label: `Left (${unansweredCount})` },
-              { id: 'marked', label: `Marked (${markedCount})` },
-            ].map((tab) => {
-              const active = paletteFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setPaletteFilter(tab.id)}
-                  className="cursor-pointer rounded-lg py-1.5 transition"
-                  style={
-                    active
-                      ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', boxShadow: 'var(--shadow-card)' }
-                      : { color: 'var(--text-secondary)' }
-                  }
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {filteredQuestions.length === 0 ? (
-            <div className="surface-subtle mt-4 rounded-xl px-3 py-5 text-center text-xs text-[var(--text-secondary)]">
-              {paletteFilter === 'marked' ? 'No questions marked for review.' : 'All questions have been answered.'}
-            </div>
-          ) : (
-            <div className="mt-4 grid grid-cols-5 gap-2">
-              {filteredQuestions.map(({ q, idx }) => {
-                const isAnswered = answers[q._id] !== undefined;
-                const isMarked = Boolean(markedIds[q._id]);
-                const isCurrent = idx === currentIdx;
-                return (
-                  <button
-                    key={q._id}
-                    type="button"
-                    onClick={() => setCurrentIdx(idx)}
-                    className="relative h-9 cursor-pointer rounded-lg border font-mono-timer text-xs font-semibold transition"
-                    style={
-                      isCurrent
-                        ? {
-                            backgroundColor: 'var(--accent)',
-                            borderColor: 'var(--accent)',
-                            color: 'var(--accent-ink)',
-                          }
-                        : isAnswered
-                        ? {
-                            backgroundColor: 'var(--success-soft)',
-                            borderColor: 'var(--success)',
-                            color: 'var(--success)',
-                          }
-                        : {
-                            backgroundColor: 'var(--bg-canvas)',
-                            borderColor: 'var(--border-hairline)',
-                            color: 'var(--text-secondary)',
-                          }
-                    }
-                  >
-                    {idx + 1}
-                    {isMarked && (
-                      <span
-                        title="Marked for review"
-                        className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-[var(--bg-surface)]"
-                        style={{ backgroundColor: 'var(--warning)' }}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {(unansweredCount > 0 || markedCount > 0) && (
-            <div className="mt-4 flex flex-col gap-1.5 border-t border-[var(--border-hairline)] pt-3">
-              {unansweredCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => jumpToNextMatching((q) => answers[q._id] === undefined)}
-                  className="cursor-pointer rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                >
-                  Jump to next unanswered →
-                </button>
-              )}
-              {markedCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => jumpToNextMatching((q) => Boolean(markedIds[q._id]))}
-                  className="cursor-pointer rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition hover:bg-[var(--warning-soft)]"
-                  style={{ color: 'var(--warning)' }}
-                >
-                  Jump to next marked for review →
-                </button>
-              )}
-            </div>
-          )}
+          {navigatorContent}
         </aside>
       </main>
 

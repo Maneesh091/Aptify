@@ -1,6 +1,5 @@
 import asyncio
 import os
-import random
 import re
 import uuid
 from pathlib import Path
@@ -29,37 +28,54 @@ RATE_LIMITER = InMemoryRateLimiter(
 )
 
 DIFFICULTY_GUIDES = {
-    "easy": "Test core definitions, fundamental rules, and direct single-step recall or arithmetic with clear distractors.",
-    "medium": "Test multi-step application, scenario/code tracing, and concept trade-offs with plausible misconception distractors.",
-    "hard": "Test synthesis across multiple sub-concepts, subtle edge cases, complexity/failure analysis, and tight distractors.",
+    "easy": "Focus on core definitions, fundamental rules, and direct single-step recall or arithmetic with clear distractors.",
+    "medium": "Focus on multi-step application, scenario or trace reasoning, and practical trade-offs with plausible distractors.",
+    "hard": "Focus on synthesis across concepts, subtle edge cases, failure/complexity analysis, and tight distractors.",
 }
 
-QUESTION_ANGLES = [
-    "conceptual principle",
-    "applied real-world scenario",
-    "step-by-step calculation or trace",
-    "edge case or counterexample",
-    "comparison and trade-off",
-    "error diagnosis",
-]
-
-PROMPT = ChatPromptTemplate.from_messages([
+PLAN_PROMPT = ChatPromptTemplate.from_messages([
     (
         "system",
-        "You are an expert exam question author. Generate original, accurate multiple-choice questions.\n"
-        'Output ONLY valid JSON matching this schema: {{"questions":[{{"questionText":"str","options":["a","b","c","d"],"correctOptionIndex":0,"explanation":"str"}}]}}.\n'
-        "Difficulty ({difficulty}): {difficulty_guide}\n"
-        "Variety rules: Cover distinct subtopics and mix formats across these angles: {angles}.\n"
-        "Constraints: Exactly 4 distinct non-empty options per question, integer correctOptionIndex in 0..3, "
-        "concise explanation under 25 words, and NEVER repeat or paraphrase questions in the avoid list.",
+        "You are a curriculum designer. Break a subject into distinct subtopics for an exam.\n"
+        'Output ONLY valid JSON matching: {{"subtopics":["subtopic1","subtopic2"]}}.\n'
+        "Rules: Pick distinct, non-overlapping subtopics tailored to the requested difficulty.",
     ),
     (
         "human",
-        "Generate {count} original {difficulty}-difficulty MCQs for {scope}.\n"
-        "Variation seed: {variation_seed}\n"
-        "Avoid repeating these existing questions:\n{avoid_block}",
+        'Subject: "{topic_label}" | Difficulty: {difficulty} | Needed subtopics: {count} (seed: {variation_seed}).\n'
+        "Avoid overlapping angles from these existing questions:\n{avoid_block}",
     ),
 ])
+
+AUTHOR_PROMPT = ChatPromptTemplate.from_messages([
+    (
+        "system",
+        "You are an expert exam author. Write original, accurate multiple-choice questions.\n"
+        'Output ONLY valid JSON matching: {{"questions":[{{"questionText":"str","options":["a","b","c","d"],"correctOptionIndex":0,"explanation":"str"}}]}}.\n'
+        "Difficulty ({difficulty}): {difficulty_guide}\n"
+        "Constraints: Write 1 MCQ per assigned subtopic, with 4 distinct non-empty options, integer correctOptionIndex in 0..3, "
+        "concise explanation under 25 words, and NEVER repeat or paraphrase anything in the avoid list.",
+    ),
+    (
+        "human",
+        'Generate {count} {difficulty}-difficulty MCQs for "{topic_label}".\n'
+        "Assigned subtopics:\n{subtopics_block}\n"
+        "Variation seed: {variation_seed}\n"
+        "Avoid repeating:\n{avoid_block}",
+    ),
+])
+
+
+class SubtopicPlan(BaseModel):
+    subtopics: list[str]
+
+    @field_validator("subtopics")
+    @classmethod
+    def _clean_subtopics(cls, value: list[str]) -> list[str]:
+        cleaned = [str(item).strip() for item in value if str(item).strip()]
+        if not cleaned:
+            raise ValueError("At least one subtopic is required")
+        return cleaned
 
 
 class MCQ(BaseModel):
@@ -107,15 +123,6 @@ def _normalize_stem(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 
-def _build_scope(section: Literal["general", "course"], topic_label: str) -> str:
-    if section == "general":
-        return (
-            f'General Aptitude focusing on "{topic_label}" '
-            "(quantitative analysis, mathematics, logical reasoning, or verbal aptitude as relevant)"
-        )
-    return f'the Course-Specific subject "{topic_label}"'
-
-
 def _build_structured_llm(model_name: str, max_tokens: int, api_key: str, schema=QuestionBatch):
     kwargs = {
         "model": model_name,
@@ -135,7 +142,14 @@ def _build_structured_llm(model_name: str, max_tokens: int, api_key: str, schema
     return llm.with_structured_output(schema, method="json_mode")
 
 
-def build_chain(model: str, max_tokens: int, api_key: str, fallback_model: str | None = None, schema=QuestionBatch, prompt=PROMPT):
+def build_chain(
+    model: str,
+    max_tokens: int,
+    api_key: str,
+    fallback_model: str | None = None,
+    schema=QuestionBatch,
+    prompt=AUTHOR_PROMPT,
+):
     """Builds a LangChain LCEL chain with openai/gpt-oss-20b as the fallback model."""
     structured = _build_structured_llm(model, max_tokens, api_key, schema=schema)
     resolved_fallback = fallback_model or os.getenv("GROQ_FALLBACK_MODEL") or FALLBACK_GROQ_MODEL
@@ -146,21 +160,21 @@ def build_chain(model: str, max_tokens: int, api_key: str, fallback_model: str |
 
 async def agenerate_questions(
     *,
-    section: Literal["general", "course"],
     topic_label: str,
     difficulty: Literal["easy", "medium", "hard"] = "medium",
     count: int = 5,
     exclude_questions: list[str] | None = None,
     api_key: str | None = None,
     model: str | None = None,
-    chain_factory: Callable[[str, int, str], object] = build_chain,
+    chain_factory: Callable[..., object] = build_chain,
 ) -> dict:
-    """Generates varied, schema-validated MCQs via LangChain + Groq in small batches."""
+    """Two-stage topic pipeline: plans distinct subtopics first, then authors validated MCQs."""
     resolved_key = api_key or os.getenv("GROQ_API_KEY", "")
     if not resolved_key:
         raise RuntimeError("GROQ_API_KEY is missing in environment configuration")
 
     resolved_model = model or os.getenv("GROQ_MODEL") or DEFAULT_GROQ_MODEL
+    clean_topic = topic_label.strip()
     total_needed = max(1, min(int(count or 5), 25))
     avoid_list = [q.strip() for q in (exclude_questions or []) if str(q).strip()]
     seen_stems = {_normalize_stem(q) for q in avoid_list}
@@ -173,25 +187,37 @@ async def agenerate_questions(
             break
 
         batch_count = min(MAX_QUESTIONS_PER_BATCH, total_needed - len(collected))
-        max_tokens = min(4000, batch_count * 550 + 800)
-        chain = chain_factory(resolved_model, max_tokens, resolved_key)
-
-        angles = ", ".join(random.sample(QUESTION_ANGLES, k=min(len(QUESTION_ANGLES), max(3, batch_count))))
+        seed = uuid.uuid4().hex[:8]
         recent_avoid = avoid_list[-25:]
         avoid_block = "\n".join(f"- {q}" for q in recent_avoid) if recent_avoid else "- None"
 
-        result = await chain.ainvoke({
-            "section": section,
-            "scope": _build_scope(section, topic_label.strip()),
+        # Stage 1: Plan distinct subtopics for the subject.
+        plan_chain = chain_factory(resolved_model, 600, resolved_key, schema=SubtopicPlan, prompt=PLAN_PROMPT)
+        plan_raw = await plan_chain.ainvoke({
+            "topic_label": clean_topic,
             "difficulty": difficulty,
-            "difficulty_guide": DIFFICULTY_GUIDES.get(difficulty, DIFFICULTY_GUIDES["medium"]),
-            "angles": angles,
             "count": batch_count,
-            "variation_seed": uuid.uuid4().hex[:8],
+            "variation_seed": seed,
             "avoid_block": avoid_block,
         })
+        plan = plan_raw if isinstance(plan_raw, SubtopicPlan) else SubtopicPlan.model_validate(plan_raw)
+        subtopics = plan.subtopics[:batch_count]
+        subtopics_block = "\n".join(f"{idx + 1}. {sub}" for idx, sub in enumerate(subtopics))
 
-        batch = result if isinstance(result, QuestionBatch) else QuestionBatch.model_validate(result)
+        # Stage 2: Author MCQs mapped to the planned subtopics.
+        max_tokens = min(4000, batch_count * 550 + 800)
+        author_chain = chain_factory(resolved_model, max_tokens, resolved_key, schema=QuestionBatch, prompt=AUTHOR_PROMPT)
+        batch_raw = await author_chain.ainvoke({
+            "topic_label": clean_topic,
+            "difficulty": difficulty,
+            "difficulty_guide": DIFFICULTY_GUIDES.get(difficulty, DIFFICULTY_GUIDES["medium"]),
+            "count": batch_count,
+            "subtopics_block": subtopics_block,
+            "variation_seed": seed,
+            "avoid_block": avoid_block,
+        })
+        batch = batch_raw if isinstance(batch_raw, QuestionBatch) else QuestionBatch.model_validate(batch_raw)
+
         for item in batch.questions:
             stem = _normalize_stem(item.questionText)
             if stem in seen_stems:

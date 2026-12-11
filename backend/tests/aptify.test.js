@@ -31,7 +31,6 @@ test('aiServiceClient posts topic, difficulty, count, and excludeQuestions to Py
   };
 
   const result = await generateQuestions({
-    section: 'general',
     topicLabel: 'Quantitative Analysis',
     difficulty: 'easy',
     count: 1,
@@ -42,7 +41,6 @@ test('aiServiceClient posts topic, difficulty, count, and excludeQuestions to Py
 
   assert.equal(seenUrl, 'http://127.0.0.1:8000/generate');
   assert.deepEqual(seenBody, {
-    section: 'general',
     topicLabel: 'Quantitative Analysis',
     difficulty: 'easy',
     count: 1,

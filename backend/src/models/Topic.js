@@ -5,7 +5,7 @@ const topicSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    section: { type: String, enum: ['general', 'course'], required: true },
+    section: { type: String, enum: ['general', 'course', 'unified'], default: 'unified' },
     description: { type: String, default: '', trim: true },
     isActive: { type: Boolean, default: true },
   },

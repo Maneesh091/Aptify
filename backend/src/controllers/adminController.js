@@ -60,13 +60,10 @@ export async function getTestEnrollments(req, res, next) {
   }
 }
 
-// Lists cached Groq questions and summary counts grouped by topic/course.
+// Lists cached questions and summary counts grouped by subject and difficulty.
 export async function getQuestionCache(req, res, next) {
   try {
     const filter = {};
-    if (req.query.section === 'general' || req.query.section === 'course') {
-      filter.section = req.query.section;
-    }
     if (req.query.topicKey) {
       filter.topicKey = normalizeTopicKey(req.query.topicKey);
     }
@@ -76,11 +73,11 @@ export async function getQuestionCache(req, res, next) {
       QuestionCache.aggregate([
         {
           $group: {
-            _id: { section: '$section', topicKey: '$topicKey', topicLabel: '$topicLabel', difficulty: '$difficulty' },
+            _id: { topicKey: '$topicKey', topicLabel: '$topicLabel', difficulty: '$difficulty' },
             count: { $sum: 1 },
           },
         },
-        { $sort: { '_id.section': 1, '_id.topicLabel': 1 } },
+        { $sort: { '_id.topicLabel': 1, '_id.difficulty': 1 } },
       ]),
     ]);
 
@@ -90,19 +87,19 @@ export async function getQuestionCache(req, res, next) {
   }
 }
 
-// Pre-generates and caches Groq questions for a topic/course ahead of exams.
+// Pre-generates and saves practice questions for a subject ahead of exams.
 export async function warmQuestionCache(req, res, next) {
   try {
-    const { section = 'general', topicLabel, difficulty = 'medium', count = 5 } = req.body;
-    if (!['general', 'course'].includes(section) || !topicLabel?.trim()) {
-      return res.status(400).json({ message: 'Valid section and topic/course label are required' });
+    const { section = 'unified', topicLabel, difficulty = 'medium', count = 5 } = req.body;
+    if (!topicLabel?.trim()) {
+      return res.status(400).json({ message: 'Subject name is required' });
     }
 
     const result = await getQuestionsForExam({
       section,
       topicLabel: topicLabel.trim(),
       difficulty,
-      count: Math.max(1, Math.min(Number(count) || 5, 16)),
+      count: Math.max(1, Math.min(Number(count) || 5, 25)),
       forceRefresh: true,
     });
 

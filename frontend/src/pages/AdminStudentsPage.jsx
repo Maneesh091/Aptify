@@ -71,10 +71,54 @@ export default function AdminStudentsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search students by name or email..."
-          className="input-classic max-w-md"
+          className="input-classic w-full sm:max-w-md"
         />
 
-        <div className="surface-card overflow-x-auto rounded-2xl">
+        {/* Mobile stacked student cards */}
+        <div className="space-y-3 md:hidden">
+          {filteredStudents.length === 0 ? (
+            <div className="surface-card rounded-2xl p-6 text-center text-sm text-[var(--text-secondary)]">
+              No matching students found.
+            </div>
+          ) : (
+            filteredStudents.map((student, idx) => (
+              <div
+                key={student._id}
+                style={{ '--i': idx }}
+                className="surface-card animate-enter space-y-3 rounded-2xl p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-[var(--text-primary)]">{student.name}</p>
+                    <p className="truncate text-xs text-[var(--text-secondary)]">{student.email}</p>
+                  </div>
+                  <span
+                    className="font-mono-timer shrink-0 text-sm font-semibold"
+                    style={{ color: 'var(--success)' }}
+                  >
+                    {student.avgPercentage !== null ? `${student.avgPercentage}%` : '—'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-[var(--border-hairline)] pt-3 text-xs">
+                  <span className="font-mono-timer text-[var(--text-secondary)]">
+                    {student.enrolledCount} started · {student.completedCount} completed
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStudent(student)}
+                    className="cursor-pointer font-semibold transition hover:underline"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    View History →
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop students table */}
+        <div className="surface-card hidden overflow-x-auto rounded-2xl md:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)]">
               <tr>
@@ -151,7 +195,7 @@ export default function AdminStudentsPage() {
                 selectedStudent.attempts.map((a) => (
                   <div
                     key={a._id}
-                    className="surface-subtle flex items-center justify-between rounded-xl p-4"
+                    className="surface-subtle flex flex-col gap-2 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div>
                       <p className="text-sm font-semibold text-[var(--text-primary)]">{a.test?.title || 'Test'}</p>
@@ -159,7 +203,7 @@ export default function AdminStudentsPage() {
                         {a.test?.topicLabel} · {a.status === 'submitted' ? 'Completed' : 'In Progress'}
                       </p>
                     </div>
-                    <div className="text-right">
+                    <div className="sm:text-right">
                       {a.status === 'submitted' ? (
                         <>
                           <p className="font-mono-timer text-sm font-semibold" style={{ color: 'var(--success)' }}>

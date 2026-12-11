@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { SlidingTabs, ThemeToggle } from '../components/UiPrimitives.jsx';
+import { SlidingTabs, ThemeToggle, scrollToPageTop } from '../components/UiPrimitives.jsx';
 
 const AUTH_TABS = [
   { id: 'login', label: 'Sign In' },
@@ -22,6 +22,14 @@ export default function AuthPage() {
   const [submitting, setSubmitting] = useState(false);
   const { login, requestRegisterOtp, verifyRegisterOtp } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setMode(initialMode);
+    setRegisterStep('details');
+    setOtp('');
+    setInfo('');
+    setError('');
+  }, [initialMode]);
 
   useEffect(() => {
     if (resendWait <= 0) return;
@@ -72,55 +80,51 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] px-4 py-10">
-      <div className="absolute top-4 right-4 left-4 flex items-center justify-between sm:top-6 sm:right-6 sm:left-6">
-        <Link to="/" className="btn-secondary h-9 px-3.5 text-xs">
+    <div className="flex min-h-screen flex-col justify-between bg-[var(--bg-canvas)] px-4 py-5 sm:px-6 sm:py-7">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between">
+        <Link to="/" className="btn-secondary !h-9 !px-3.5 !text-xs">
           ← Home
         </Link>
         <ThemeToggle />
-      </div>
+      </header>
 
-      <div
-        className="surface-card animate-enter grid w-full max-w-4xl overflow-hidden rounded-3xl md:grid-cols-2"
-        style={{ boxShadow: 'var(--shadow-float)' }}
-      >
-        <div className="flex flex-col justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-8 sm:p-10 md:border-r md:border-b-0">
-          <div>
-            <Link to="/" className="inline-flex items-center gap-2.5">
-              <div
-                className="flex h-9 w-9 items-center justify-center rounded-xl font-serif-display text-base font-semibold"
+      <main className="mx-auto my-auto w-full max-w-[430px] py-6">
+        <div
+          className="surface-card animate-enter rounded-3xl p-6 sm:p-8"
+          style={{ boxShadow: 'var(--shadow-float)' }}
+        >
+          <div className="mb-6 text-center">
+            <button
+              type="button"
+              onClick={scrollToPageTop}
+              aria-label="Scroll to top"
+              className="inline-flex cursor-pointer items-center gap-2.5"
+            >
+              <span
+                className="flex h-9 w-9 items-center justify-center rounded-xl font-serif-display text-base font-semibold transition-transform duration-200 hover:scale-105"
                 style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
               >
                 A
-              </div>
+              </span>
               <span className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">Aptify</span>
-            </Link>
+            </button>
 
-            <h1 className="mt-7 font-serif-display text-3xl font-semibold leading-tight text-[var(--text-primary)] sm:text-4xl">
-              Focused practice for aptitude and course exams.
+            <h1 className="mt-4 font-serif-display text-2xl font-semibold text-[var(--text-primary)] sm:text-[1.75rem]">
+              {mode === 'login'
+                ? 'Welcome back'
+                : registerStep === 'otp'
+                ? 'Verify your email'
+                : 'Create your account'}
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-              Take timed practice tests across General Aptitude and your academic courses, review clear explanations, and track your progress over time.
+            <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+              {mode === 'login'
+                ? 'Sign in to continue your subject practice and track results.'
+                : registerStep === 'otp'
+                ? 'Enter the 6-digit code we sent to finish setting up.'
+                : 'Practice any subject with timed exams and instant feedback.'}
             </p>
           </div>
 
-          <div className="mt-8 space-y-3">
-            <div className="surface-card rounded-2xl p-4">
-              <p className="text-sm font-semibold text-[var(--text-primary)]">General Aptitude</p>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Quantitative analysis, logical reasoning, verbal skills, and applied maths.
-              </p>
-            </div>
-            <div className="surface-card rounded-2xl p-4">
-              <p className="text-sm font-semibold text-[var(--text-primary)]">Course-Specific</p>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Choose any subject and difficulty level for a tailored practice session.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-8 sm:p-10">
           <SlidingTabs
             tabs={AUTH_TABS}
             value={mode}
@@ -299,7 +303,11 @@ export default function AuthPage() {
             </button>
           </form>
         </div>
-      </div>
+      </main>
+
+      <footer className="text-center text-[11px] text-[var(--text-muted)]">
+        Aptify · Timed Subject Practice
+      </footer>
     </div>
   );
 }

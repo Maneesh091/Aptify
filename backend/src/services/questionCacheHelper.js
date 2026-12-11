@@ -1,6 +1,6 @@
 import { generateQuestions } from './aiServiceClient.js';
 
-// Normalizes topic/course names into consistent cache lookup slugs.
+// Normalizes subject/topic names into consistent cache lookup slugs.
 export function normalizeTopicKey(label = '') {
   return String(label)
     .toLowerCase()
@@ -34,7 +34,7 @@ function toQuestionSnapshot(q) {
 
 // Serves shuffled questions from cache first, calling Python AI only for missing gaps.
 export async function resolveQuestionsWithCache({
-  section,
+  section = 'unified',
   topicLabel,
   difficulty = 'medium',
   count = 5,
@@ -43,9 +43,9 @@ export async function resolveQuestionsWithCache({
   generatorFn = generateQuestions,
 }) {
   const topicKey = normalizeTopicKey(topicLabel);
-  if (!topicKey) throw new Error('Valid topic or course name is required');
+  if (!topicKey) throw new Error('Valid subject or topic name is required');
 
-  const existing = await cacheModel.find({ section, topicKey, difficulty }).lean();
+  const existing = await cacheModel.find({ topicKey, difficulty }).lean();
   const cached = forceRefresh ? [] : existing;
 
   if (cached.length >= count) {
@@ -60,7 +60,6 @@ export async function resolveQuestionsWithCache({
   const seenStems = new Set(excludeQuestions.map(normalizeQuestionStem));
 
   const { questions: generated, model } = await generatorFn({
-    section,
     topicLabel,
     difficulty,
     count: missingCount,

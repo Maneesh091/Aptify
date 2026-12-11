@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 // Caches Groq-generated MCQs by section, normalized topicKey, and difficulty.
 const questionCacheSchema = new mongoose.Schema(
   {
-    section: { type: String, enum: ['general', 'course'], required: true },
+    section: { type: String, enum: ['general', 'course', 'unified'], default: 'unified' },
     topicKey: { type: String, required: true, lowercase: true, trim: true },
     topicLabel: { type: String, required: true, trim: true },
     difficulty: { type: String, enum: ['easy', 'medium', 'hard'], default: 'medium' },
@@ -19,7 +19,7 @@ const questionCacheSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-questionCacheSchema.index({ section: 1, topicKey: 1, difficulty: 1 });
+questionCacheSchema.index({ topicKey: 1, difficulty: 1 });
 
 export default mongoose.model('QuestionCache', questionCacheSchema);
 

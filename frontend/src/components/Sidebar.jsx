@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { ConfirmDialog, ThemeToggle } from './UiPrimitives.jsx';
+import { ConfirmDialog, ThemeToggle, scrollToPageTop } from './UiPrimitives.jsx';
 
 const ICONS = {
   dashboard: (
@@ -91,9 +91,17 @@ function SidebarContent({ items, activeId, collapsed, onToggleCollapse, onCloseM
 
       <div>
         <div className="flex items-center justify-between gap-2 px-1.5 py-1.5">
-          <Link to={user?.role === 'admin' ? '/admin' : '/dashboard'} className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              onCloseMobile?.();
+              scrollToPageTop();
+            }}
+            aria-label="Scroll to top"
+            className="flex min-w-0 cursor-pointer items-center gap-3 text-left"
+          >
             <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl font-serif-display text-lg font-semibold"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl font-serif-display text-lg font-semibold transition-transform duration-200 hover:scale-105"
               style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
             >
               A
@@ -108,7 +116,7 @@ function SidebarContent({ items, activeId, collapsed, onToggleCollapse, onCloseM
                 {user?.role === 'admin' ? 'Admin Workspace' : 'Practice Portal'}
               </p>
             </div>
-          </Link>
+          </button>
 
           {onCloseMobile && (
             <button

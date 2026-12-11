@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { CalmLoader, Expander } from '../components/UiPrimitives.jsx';
+import { CalmLoader, DifficultyBadge, Expander } from '../components/UiPrimitives.jsx';
 import { api } from '../api/client.js';
 
 // Dedicated Admin Question Library page with plain English and confirmation on clearing.
@@ -8,7 +8,6 @@ export default function AdminQuestionsPage() {
   const { cacheData, loading, error, setError, message, setMessage, loadAll, requestConfirm } = useOutletContext();
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
-    section: 'general',
     topicLabel: '',
     difficulty: 'medium',
     count: 5,
@@ -88,19 +87,8 @@ export default function AdminQuestionsPage() {
         defaultOpen
       >
         <form onSubmit={handlePrepareQuestions} className="grid gap-3 sm:grid-cols-12">
-          <div className="sm:col-span-3">
-            <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Section</label>
-            <select
-              value={form.section}
-              onChange={(e) => setForm({ ...form, section: e.target.value })}
-              className="input-classic"
-            >
-              <option value="general">General Aptitude</option>
-              <option value="course">Course-Specific</option>
-            </select>
-          </div>
-          <div className="sm:col-span-4">
-            <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Topic or Course</label>
+          <div className="sm:col-span-5">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Subject / Topic</label>
             <input
               required
               value={form.topicLabel}
@@ -109,7 +97,7 @@ export default function AdminQuestionsPage() {
               className="input-classic"
             />
           </div>
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-3">
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Difficulty</label>
             <select
               value={form.difficulty}
@@ -121,7 +109,7 @@ export default function AdminQuestionsPage() {
               <option value="hard">Hard</option>
             </select>
           </div>
-          <div className="sm:col-span-1">
+          <div className="sm:col-span-2">
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Count</label>
             <input
               type="number"
@@ -148,15 +136,13 @@ export default function AdminQuestionsPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {cacheData.summary.map((group, idx) => (
             <div
-              key={`${group._id.section}-${group._id.topicKey}-${group._id.difficulty}`}
+              key={`${group._id.topicKey}-${group._id.difficulty}`}
               style={{ '--i': idx }}
               className="surface-card surface-interactive animate-enter flex items-center justify-between gap-3 rounded-2xl p-4"
             >
               <div>
-                <p className="text-[11px] font-medium capitalize text-[var(--text-secondary)]">
-                  {group._id.section === 'general' ? 'General Aptitude' : 'Course'} · {group._id.difficulty}
-                </p>
-                <p className="mt-1 font-serif-display text-base font-semibold text-[var(--text-primary)]">
+                <DifficultyBadge difficulty={group._id.difficulty} />
+                <p className="mt-1.5 font-serif-display text-base font-semibold text-[var(--text-primary)]">
                   {group._id.topicLabel}
                 </p>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{group.count} saved questions</p>

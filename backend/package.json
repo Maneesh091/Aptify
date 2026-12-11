@@ -17,7 +17,7 @@
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.10.0",
-    "nodemailer": "^10.6.5"
+    "nodemailer": "^10.6.6"
   },
   "devDependencies": {
     "nodemon": "^3.1.9"

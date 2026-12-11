@@ -96,28 +96,25 @@ export default function StudentLayout() {
     });
   }
 
-  function requestCustomExam(section, form) {
+  function requestCustomExam(form) {
     setPendingStart({
       type: 'custom',
-      payload: { section, ...form },
+      payload: form,
       busyKey: 'custom-launch',
       title: `Start custom ${form.topicLabel.trim()} test?`,
       message: `This will start a ${form.durationMinutes}-minute timed test with ${form.questionCount} questions at ${form.difficulty} difficulty.`,
     });
   }
 
-  const activeId = pathname.startsWith('/dashboard/general')
-    ? 'general'
-    : pathname.startsWith('/dashboard/course')
-    ? 'course'
+  const activeId = pathname.startsWith('/dashboard/practice')
+    ? 'practice'
     : pathname.startsWith('/dashboard/history')
     ? 'history'
     : 'overview';
 
   const sidebarItems = [
     { id: 'overview', label: 'Overview', icon: 'dashboard', onClick: () => navigate('/dashboard') },
-    { id: 'general', label: 'General Aptitude', icon: 'general', onClick: () => navigate('/dashboard/general') },
-    { id: 'course', label: 'Course-Specific', icon: 'course', onClick: () => navigate('/dashboard/course') },
+    { id: 'practice', label: 'Practice & Tests', icon: 'course', onClick: () => navigate('/dashboard/practice') },
     {
       id: 'history',
       label: 'Exam History',

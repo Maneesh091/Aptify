@@ -1,7 +1,70 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 
-// Compact theme toggle button switching smoothly between Warm Light and Warm Dark.
+// Smoothly scrolls to the top of the current page.
+export function scrollToPageTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Removes trailing difficulty tags such as "(medium)" from displayed test titles.
+export function cleanTestTitle(title = '') {
+  return String(title)
+    .replace(/\s*\((?:easy|medium|hard)\)\s*$/i, '')
+    .trim();
+}
+
+const DIFFICULTY_STYLES = {
+  easy: { label: 'Easy', color: 'var(--success)', soft: 'var(--success-soft)' },
+  medium: { label: 'Medium', color: 'var(--warning)', soft: 'var(--warning-soft)' },
+  hard: { label: 'Hard', color: 'var(--danger)', soft: 'var(--danger-soft)' },
+};
+
+// Color-coded difficulty pill: Easy (green), Medium (yellow), Hard (red).
+export function DifficultyBadge({ difficulty = 'medium' }) {
+  const tone = DIFFICULTY_STYLES[String(difficulty).toLowerCase()] || DIFFICULTY_STYLES.medium;
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+      style={{ backgroundColor: tone.soft, color: tone.color }}
+    >
+      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: tone.color }} />
+      {tone.label}
+    </span>
+  );
+}
+
+// Animated three-line hamburger button that smoothly morphs into a close cross.
+export function HamburgerButton({ open, onClick, label = 'Toggle navigation', className = '' }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      aria-label={label}
+      className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] active:scale-95 ${className}`}
+    >
+      <span className="relative h-4 w-[18px]" aria-hidden="true">
+        <span
+          className={`absolute left-0 h-[1.75px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            open ? 'top-[7px] rotate-45' : 'top-[2px]'
+          }`}
+        />
+        <span
+          className={`absolute top-[7px] left-0 h-[1.75px] w-full origin-center rounded-full bg-current transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            open ? 'scale-x-0 opacity-0' : 'scale-x-100 opacity-100'
+          }`}
+        />
+        <span
+          className={`absolute left-0 h-[1.75px] w-full rounded-full bg-current transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            open ? 'top-[7px] -rotate-45' : 'top-[12px]'
+          }`}
+        />
+      </span>
+    </button>
+  );
+}
+
+// Compact theme toggle button with rotating celestial icon and radial transition trigger.
 export function ThemeToggle({ compact = false }) {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === 'dark';
@@ -9,20 +72,37 @@ export function ThemeToggle({ compact = false }) {
   return (
     <button
       type="button"
-      onClick={toggleTheme}
+      onClick={(e) => toggleTheme(e)}
       title={isDark ? 'Switch to Light theme' : 'Switch to Dark theme'}
       aria-label={isDark ? 'Switch to Light theme' : 'Switch to Dark theme'}
-      className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+      className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] active:scale-95"
     >
-      {isDark ? (
-        <svg fill="none" viewBox="0 0 24 24" strokeWidth={1.75} stroke="currentColor" className="h-4 w-4">
+      <span className="relative flex h-4 w-4 items-center justify-center" aria-hidden="true">
+        <svg
+          fill="none"
+          viewBox="0 0 24 24"
+          strokeWidth={1.8}
+          stroke="currentColor"
+          className={`absolute h-4 w-4 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isDark ? 'scale-100 rotate-0 opacity-100' : 'scale-0 -rotate-90 opacity-0'
+          }`}
+          style={{ color: 'var(--warning)' }}
+        >
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
         </svg>
-      ) : (
-        <svg fill="none" viewBox="0 0 24 24" strokeWidth={1.75} stroke="currentColor" className="h-4 w-4">
+        <svg
+          fill="none"
+          viewBox="0 0 24 24"
+          strokeWidth={1.8}
+          stroke="currentColor"
+          className={`absolute h-4 w-4 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isDark ? 'scale-0 rotate-90 opacity-0' : 'scale-100 rotate-0 opacity-100'
+          }`}
+          style={{ color: 'var(--accent)' }}
+        >
           <path strokeLinecap="round" strokeLinejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
         </svg>
-      )}
+      </span>
       {!compact && <span>{isDark ? 'Light mode' : 'Dark mode'}</span>}
     </button>
   );
@@ -91,6 +171,9 @@ export function ConfirmDialog({
 
   const isDanger = tone === 'danger';
 
+  const toneColor = isDanger ? 'var(--danger)' : 'var(--warning)';
+  const toneSoft = isDanger ? 'var(--danger-soft)' : 'var(--warning-soft)';
+
   return (
     <div
       onClick={() => !busy && onCancel?.()}
@@ -100,44 +183,43 @@ export function ConfirmDialog({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        className="surface-card animate-modal w-full max-w-md rounded-2xl p-6"
+        className="surface-card animate-modal w-full max-w-md overflow-hidden rounded-2xl"
         style={{ boxShadow: 'var(--shadow-float)' }}
       >
-        <div className="flex items-start gap-3.5">
-          <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-            style={{
-              backgroundColor: isDanger ? 'var(--danger-soft)' : 'var(--warning-soft)',
-              color: isDanger ? 'var(--danger)' : 'var(--warning)',
-            }}
-          >
-            <svg fill="none" viewBox="0 0 24 24" strokeWidth={1.85} stroke="currentColor" className="h-5 w-5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-            </svg>
-          </div>
-          <div>
-            <h3 className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">{title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">{message}</p>
-          </div>
-        </div>
+        <div className="h-1 w-full" style={{ backgroundColor: toneColor }} />
 
-        <div className="mt-6 flex items-center justify-end gap-2.5">
-          <button type="button" disabled={busy} onClick={onCancel} className="btn-secondary">
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onConfirm}
-            className="btn-primary"
-            style={
-              isDanger
-                ? { backgroundColor: 'var(--danger)', color: '#FFFFFF' }
-                : undefined
-            }
+        <div className="p-6">
+          <div
+            className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-semibold"
+            style={{ backgroundColor: toneSoft, color: toneColor }}
           >
-            {busy ? 'Please wait...' : confirmLabel}
-          </button>
+            <span className="relative flex h-2 w-2" aria-hidden="true">
+              <span
+                className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                style={{ backgroundColor: toneColor }}
+              />
+              <span className="relative inline-flex h-2 w-2 rounded-full" style={{ backgroundColor: toneColor }} />
+            </span>
+            <span>{isDanger ? 'Permanent Action' : 'Heads up'}</span>
+          </div>
+
+          <h3 className="mt-3.5 font-serif-display text-xl font-semibold text-[var(--text-primary)]">{title}</h3>
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">{message}</p>
+
+          <div className="mt-6 flex items-center justify-end gap-2.5">
+            <button type="button" disabled={busy} onClick={onCancel} className="btn-secondary">
+              {cancelLabel}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onConfirm}
+              className="btn-primary"
+              style={isDanger ? { backgroundColor: 'var(--danger)', color: '#FFFFFF' } : undefined}
+            >
+              {busy ? 'Please wait...' : confirmLabel}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -896,6 +978,47 @@ export function CountUp({ value = 0, duration = 550, suffix = '' }) {
       {display}
       {suffix}
     </span>
+  );
+}
+
+// Calm scroll-triggered reveal wrapper for HomePage sections and cards.
+export function Reveal({ children, delay = 0, className = '' }) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  );
+
+  useEffect(() => {
+    if (visible) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.1 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  return (
+    <div
+      ref={ref}
+      data-visible={visible}
+      style={{ transitionDelay: `${delay}ms` }}
+      className={`reveal-section ${className}`}
+    >
+      {children}
+    </div>
   );
 }
 

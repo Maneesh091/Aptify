@@ -9,7 +9,6 @@ app = FastAPI(title="Aptify AI Integration", version="2.0.0")
 
 
 class GenerateRequest(BaseModel):
-    section: Literal["general", "course"] = "course"
     topicLabel: str = Field(min_length=1)
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     count: int = Field(default=5, ge=1, le=25)
@@ -25,7 +24,6 @@ async def health():
 async def generate(req: GenerateRequest):
     try:
         return await agenerate_questions(
-            section=req.section,
             topic_label=req.topicLabel,
             difficulty=req.difficulty,
             count=req.count,
