@@ -1,8 +1,14 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import EmailOtp from '../models/EmailOtp.js';
+import { sendOtpEmail } from '../services/emailService.js';
+import { generateSixDigitOtp, hashOtp, isValidEmail, verifyOtpHash } from '../services/otpService.js';
 
 const COOKIE_NAME = 'aptify_token';
+const OTP_TTL_MS = 10 * 60 * 1000;
+const RESEND_COOLDOWN_MS = 30 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
 
 function issueAuthCookie(res, user) {
   const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
@@ -18,36 +24,122 @@ function issueAuthCookie(res, user) {
 }
 
 function toSafeUser(user) {
-  return { id: user._id, name: user.name, email: user.email, role: user.role };
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    isEmailVerified: Boolean(user.isEmailVerified),
+  };
 }
 
-// Registers a new Student or Admin account and signs them in via JWT cookie.
-export async function register(req, res, next) {
+// Validates signup details and emails a 6-digit verification OTP.
+export async function requestRegisterOtp(req, res, next) {
   try {
     const { name, email, password, role = 'student' } = req.body;
-    if (!name?.trim() || !email?.trim() || !password || password.length < 6) {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+
+    if (!name?.trim() || !isValidEmail(normalizedEmail) || !password || password.length < 6) {
       return res.status(400).json({ message: 'Name, valid email, and 6+ char password are required' });
     }
 
-    const safeRole = role === 'admin' ? 'admin' : 'student';
-    const existing = await User.findOne({ email: email.toLowerCase().trim() });
-    if (existing) {
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser) {
       return res.status(409).json({ message: 'An account with this email already exists' });
     }
 
+    const existingOtp = await EmailOtp.findOne({ email: normalizedEmail });
+    if (existingOtp && Date.now() - new Date(existingOtp.lastSentAt).getTime() < RESEND_COOLDOWN_MS) {
+      const waitSeconds = Math.ceil(
+        (RESEND_COOLDOWN_MS - (Date.now() - new Date(existingOtp.lastSentAt).getTime())) / 1000
+      );
+      return res.status(429).json({ message: `Please wait ${waitSeconds}s before requesting another code` });
+    }
+
+    const otp = generateSixDigitOtp();
+    const otpHash = hashOtp(normalizedEmail, otp);
     const passwordHash = await bcrypt.hash(password, 10);
+    const safeRole = role === 'admin' ? 'admin' : 'student';
+
+    await sendOtpEmail({ to: normalizedEmail, name: name.trim(), otp });
+
+    await EmailOtp.findOneAndUpdate(
+      { email: normalizedEmail },
+      {
+        $set: {
+          name: name.trim(),
+          passwordHash,
+          role: safeRole,
+          otpHash,
+          attempts: 0,
+          lastSentAt: new Date(),
+          expiresAt: new Date(Date.now() + OTP_TTL_MS),
+        },
+      },
+      { upsert: true, new: true }
+    );
+
+    res.json({ message: 'Verification code sent to your email', expiresInSeconds: OTP_TTL_MS / 1000 });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Verifies the 6-digit OTP, creates the verified user, and signs them in via JWT cookie.
+export async function verifyRegisterOtp(req, res, next) {
+  try {
+    const normalizedEmail = String(req.body.email || '').toLowerCase().trim();
+    const otp = String(req.body.otp || '').trim();
+
+    if (!isValidEmail(normalizedEmail) || !/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ message: 'Valid email and 6-digit verification code are required' });
+    }
+
+    const record = await EmailOtp.findOne({ email: normalizedEmail });
+    if (!record || new Date(record.expiresAt).getTime() <= Date.now()) {
+      if (record) await EmailOtp.deleteOne({ _id: record._id });
+      return res.status(400).json({ message: 'Verification code expired or not found. Please request a new one.' });
+    }
+
+    if (record.attempts >= MAX_OTP_ATTEMPTS) {
+      await EmailOtp.deleteOne({ _id: record._id });
+      return res.status(429).json({ message: 'Too many incorrect attempts. Please request a new code.' });
+    }
+
+    if (!verifyOtpHash(normalizedEmail, otp, record.otpHash)) {
+      const nextAttempts = record.attempts + 1;
+      await EmailOtp.updateOne({ _id: record._id }, { $set: { attempts: nextAttempts } });
+      const remaining = Math.max(0, MAX_OTP_ATTEMPTS - nextAttempts);
+      return res.status(400).json({
+        message: remaining > 0 ? `Invalid code (${remaining} attempt${remaining === 1 ? '' : 's'} left)` : 'Invalid code. Please request a new one.',
+      });
+    }
+
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser) {
+      await EmailOtp.deleteOne({ _id: record._id });
+      return res.status(409).json({ message: 'An account with this email already exists' });
+    }
+
     const user = await User.create({
-      name: name.trim(),
-      email: email.toLowerCase().trim(),
-      passwordHash,
-      role: safeRole,
+      name: record.name,
+      email: record.email,
+      passwordHash: record.passwordHash,
+      role: record.role,
+      isEmailVerified: true,
     });
 
+    await EmailOtp.deleteOne({ _id: record._id });
     issueAuthCookie(res, user);
     res.status(201).json({ user: toSafeUser(user) });
   } catch (err) {
     next(err);
   }
+}
+
+// Requires email OTP verification before account creation.
+export function register(_req, res) {
+  res.status(400).json({ message: 'Email OTP verification is required to create an account' });
 }
 
 // Authenticates an existing user and issues an HTTP-only JWT cookie.
@@ -81,4 +173,3 @@ export function logout(_req, res) {
   res.clearCookie(COOKIE_NAME, { httpOnly: true, sameSite: 'lax' });
   res.json({ message: 'Signed out' });
 }
-

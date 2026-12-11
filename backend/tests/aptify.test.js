@@ -5,6 +5,7 @@ import { normalizeTopicKey, resolveQuestionsWithCache } from '../src/services/qu
 import { resolveDailyThought } from '../src/services/thoughtService.js';
 import { mergeAnswerList } from '../src/controllers/attemptController.js';
 import { gradeAttempt, isAttemptExpired, sanitizeQuestionsForStudent } from '../src/services/gradingService.js';
+import { generateSixDigitOtp, hashOtp, isValidEmail, verifyOtpHash } from '../src/services/otpService.js';
 
 test('aiServiceClient posts topic, difficulty, count, and excludeQuestions to Python service', async () => {
   let seenUrl = '';
@@ -270,4 +271,19 @@ test('mergeAnswerList updates answers and deletes entries when selectedOptionInd
     { questionId: 'q2', selectedOptionIndex: 2 },
     { questionId: 'q3', selectedOptionIndex: 1 },
   ]);
+});
+
+test('otpService generates 6-digit codes and verifies HMAC hashes bound to email', () => {
+  for (let i = 0; i < 20; i += 1) {
+    const code = generateSixDigitOtp();
+    assert.match(code, /^\d{6}$/);
+  }
+
+  assert.equal(isValidEmail('student@aptify.dev'), true);
+  assert.equal(isValidEmail('bad-email'), false);
+
+  const hash = hashOtp('User@Example.com', '482913', 'unit-secret');
+  assert.equal(verifyOtpHash('user@example.com', '482913', hash, 'unit-secret'), true);
+  assert.equal(verifyOtpHash('user@example.com', '000000', hash, 'unit-secret'), false);
+  assert.equal(verifyOtpHash('other@example.com', '482913', hash, 'unit-secret'), false);
 });
