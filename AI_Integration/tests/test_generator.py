@@ -6,12 +6,14 @@ from langchain_core.runnables import RunnableLambda
 
 from AI_Integration.app import app
 from AI_Integration.generator import (
+    AUTHOR_PROMPT,
     DEFAULT_GROQ_MODEL,
     DIFFICULTY_GUIDES,
     FALLBACK_GROQ_MODEL,
     MAX_RETRIES,
-    PROMPT,
+    PLAN_PROMPT,
     QuestionBatch,
+    SubtopicPlan,
     agenerate_questions,
     build_chain,
 )
@@ -48,59 +50,79 @@ def test_pydantic_schema_rejects_invalid_options_and_index():
         })
 
 
-def test_prompt_injects_difficulty_rubric_topic_and_avoid_list():
-    messages = PROMPT.format_messages(
-        section="course",
-        scope='the Course-Specific subject "Operating Systems"',
+def test_two_stage_prompts_format_subject_subtopics_and_difficulty():
+    plan_msgs = PLAN_PROMPT.format_messages(
+        topic_label="Operating Systems",
+        difficulty="hard",
+        count=3,
+        variation_seed="seed1111",
+        avoid_block="- What is thrashing?",
+    )
+    plan_text = "\n".join(m.content for m in plan_msgs)
+    assert "Operating Systems" in plan_text
+    assert "What is thrashing?" in plan_text
+
+    author_msgs = AUTHOR_PROMPT.format_messages(
+        topic_label="Operating Systems",
         difficulty="hard",
         difficulty_guide=DIFFICULTY_GUIDES["hard"],
-        angles="edge case or counterexample, comparison and trade-off",
-        count=3,
+        count=2,
+        subtopics_block="1. Deadlocks\n2. Virtual Memory",
         variation_seed="abcd1234",
         avoid_block="- What is thrashing?",
     )
-    combined = "\n".join(m.content for m in messages)
-    assert DIFFICULTY_GUIDES["hard"] in combined
-    assert "Operating Systems" in combined
-    assert "What is thrashing?" in combined
-    assert "abcd1234" in combined
+    author_text = "\n".join(m.content for m in author_msgs)
+    assert DIFFICULTY_GUIDES["hard"] in author_text
+    assert "Deadlocks" in author_text
+    assert "Virtual Memory" in author_text
+    assert "What is thrashing?" in author_text
 
 
-def test_agenerate_questions_deduplicates_and_batches():
-    seen_inputs = []
+def test_agenerate_questions_runs_two_stage_pipeline_and_deduplicates():
+    author_calls = []
+    plan_calls = []
 
-    async def fake_model(inputs):
-        seen_inputs.append(inputs)
-        if len(seen_inputs) == 1:
+    def fake_chain_factory(_model, _max_tokens, _key, schema=QuestionBatch, **_kwargs):
+        if schema is SubtopicPlan:
+            async def fake_plan(inputs):
+                plan_calls.append(inputs)
+                return SubtopicPlan(subtopics=["Percentages", "Ratios", "Probability"])
+            return RunnableLambda(fake_plan)
+
+        async def fake_author(inputs):
+            author_calls.append(inputs)
+            if len(author_calls) == 1:
+                return QuestionBatch.model_validate({
+                    "questions": [
+                        _mcq("Existing Question?"),
+                        _mcq("Unique Q1?"),
+                        _mcq("Unique Q2?"),
+                    ]
+                })
             return QuestionBatch.model_validate({
-                "questions": [
-                    _mcq("Existing Question?"),
-                    _mcq("Unique Q1?"),
-                    _mcq("Unique Q2?"),
-                ]
+                "questions": [_mcq("Unique Q3?"), _mcq("Unique Q4?")]
             })
-        return QuestionBatch.model_validate({
-            "questions": [_mcq("Unique Q3?"), _mcq("Unique Q4?")]
-        })
+
+        return RunnableLambda(fake_author)
 
     result = asyncio.run(
         agenerate_questions(
-            section="general",
             topic_label="Quantitative Analysis",
             difficulty="medium",
             count=3,
             exclude_questions=["Existing Question?"],
             api_key="test-key",
-            chain_factory=lambda _m, _t, _k: RunnableLambda(fake_model),
+            chain_factory=fake_chain_factory,
         )
     )
 
     assert result["model"] == DEFAULT_GROQ_MODEL
     assert MAX_RETRIES == 1
-    stems = [q["questionText"] for q in result["questions"]]
-    assert stems == ["Unique Q1?", "Unique Q2?", "Unique Q3?"]
-    assert len(seen_inputs) == 2
-    assert "Unique Q1?" in seen_inputs[1]["avoid_block"]
+    assert len(plan_calls) == 2
+    assert len(author_calls) == 2
+    assert "Percentages" in author_calls[0]["subtopics_block"]
+    assert [q["questionText"] for q in result["questions"]] == ["Unique Q1?", "Unique Q2?", "Unique Q3?"]
+    assert "Unique Q1?" in author_calls[1]["avoid_block"]
 
 
 def test_fastapi_health_and_generate_endpoints(monkeypatch):
@@ -117,7 +139,6 @@ def test_fastapi_health_and_generate_endpoints(monkeypatch):
     gen_res = client.post(
         "/generate",
         json={
-            "section": "course",
             "topicLabel": "Computer Networks",
             "difficulty": "hard",
             "count": 1,
@@ -152,12 +173,11 @@ def test_build_chain_uses_gpt_oss_20b_as_fallback_model(monkeypatch):
 
     chain = build_chain("openai/gpt-oss-120b", 1500, "test-key")
     result = chain.invoke({
-        "section": "general",
-        "scope": "General Aptitude",
+        "topic_label": "Quantitative Analysis",
         "difficulty": "medium",
         "difficulty_guide": DIFFICULTY_GUIDES["medium"],
-        "angles": "conceptual principle",
         "count": 1,
+        "subtopics_block": "1. Percentages",
         "variation_seed": "seed1234",
         "avoid_block": "- None",
     })

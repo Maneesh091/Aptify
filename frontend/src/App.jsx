@@ -33,8 +33,9 @@ export default function App() {
               }
             >
               <Route index element={<StudentDashboard />} />
-              <Route path="general" element={<StudentSectionPage section="general" />} />
-              <Route path="course" element={<StudentSectionPage section="course" />} />
+              <Route path="practice" element={<StudentSectionPage />} />
+              <Route path="general" element={<Navigate to="/dashboard/practice" replace />} />
+              <Route path="course" element={<Navigate to="/dashboard/practice" replace />} />
               <Route path="history" element={<StudentHistoryPage />} />
             </Route>
 

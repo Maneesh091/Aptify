@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell.jsx';
-import { CalmLoader, CountUp, SlidingTabs } from '../components/UiPrimitives.jsx';
+import { CalmLoader, CountUp, SlidingTabs, cleanTestTitle } from '../components/UiPrimitives.jsx';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -19,6 +19,7 @@ export default function PerformancePage() {
   const [result, setResult] = useState(null);
   const [filter, setFilter] = useState('all');
   const [ringPct, setRingPct] = useState(0);
+  const [barsReady, setBarsReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -42,7 +43,10 @@ export default function PerformancePage() {
     api(`/attempts/${attemptId}/result`)
       .then((data) => {
         setResult(data);
-        requestAnimationFrame(() => setRingPct(data.percentage));
+        requestAnimationFrame(() => {
+          setRingPct(data.percentage);
+          setBarsReady(true);
+        });
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
@@ -81,6 +85,24 @@ export default function PerformancePage() {
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (ringPct / 100) * circumference;
 
+  const total = result.totalQuestions || result.breakdown.length || 1;
+  const correctCount = result.score ?? result.breakdown.filter((b) => b.isCorrect).length;
+  const skippedCount = result.breakdown.filter(
+    (b) => b.selectedOptionIndex === null || b.selectedOptionIndex === undefined
+  ).length;
+  const incorrectCount = Math.max(0, total - correctCount - skippedCount);
+
+  const tier =
+    result.percentage >= 80
+      ? { color: 'var(--success)', soft: 'var(--success-soft)', label: 'Excellent' }
+      : result.percentage >= 50
+      ? { color: 'var(--warning)', soft: 'var(--warning-soft)', label: 'Good Effort' }
+      : { color: 'var(--danger)', soft: 'var(--danger-soft)', label: 'Needs Review' };
+
+  const correctPct = barsReady ? (correctCount / total) * 100 : 0;
+  const incorrectPct = barsReady ? (incorrectCount / total) * 100 : 0;
+  const skippedPct = barsReady ? (skippedCount / total) * 100 : 0;
+
   const filteredBreakdown = result.breakdown.filter((item) => {
     if (filter === 'correct') return item.isCorrect;
     if (filter === 'incorrect') return !item.isCorrect;
@@ -96,7 +118,7 @@ export default function PerformancePage() {
               Test Results · {result.test?.topicLabel}
             </p>
             <h1 className="mt-1 font-serif-display text-3xl font-semibold text-[var(--text-primary)]">
-              {result.test?.title}
+              {cleanTestTitle(result.test?.title)}
             </h1>
           </div>
 
@@ -107,16 +129,16 @@ export default function PerformancePage() {
 
         <section
           style={{ '--i': 1 }}
-          className="surface-card animate-enter grid items-center gap-6 rounded-2xl p-6 sm:grid-cols-4 sm:p-8"
+          className="surface-card animate-enter flex flex-col gap-6 rounded-2xl p-5 sm:grid sm:grid-cols-12 sm:items-center sm:gap-8 sm:p-7"
         >
-          <div className="flex flex-col items-center justify-center">
-            <div className="relative flex h-36 w-36 items-center justify-center">
-              <svg className="h-36 w-36 -rotate-90">
+          <div className="flex flex-col items-center justify-center sm:col-span-4">
+            <div className="relative flex h-32 w-32 items-center justify-center sm:h-36 sm:w-36">
+              <svg viewBox="0 0 144 144" className="h-full w-full -rotate-90">
                 <circle
                   cx="72"
                   cy="72"
                   r={radius}
-                  strokeWidth="9"
+                  strokeWidth="10"
                   className="fill-none"
                   style={{ stroke: 'var(--bg-subtle)' }}
                 />
@@ -124,45 +146,112 @@ export default function PerformancePage() {
                   cx="72"
                   cy="72"
                   r={radius}
-                  strokeWidth="9"
+                  strokeWidth="10"
                   strokeDasharray={circumference}
                   strokeDashoffset={strokeDashoffset}
                   strokeLinecap="round"
                   style={{
-                    stroke: 'var(--success)',
+                    stroke: tier.color,
                     transition: 'stroke-dashoffset 850ms cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                   className="fill-none"
                 />
               </svg>
               <div className="absolute text-center">
-                <span className="text-2xl font-semibold text-[var(--text-primary)]">
+                <span className="font-mono-timer text-2xl font-bold text-[var(--text-primary)] sm:text-[1.75rem]">
                   <CountUp value={result.percentage} suffix="%" />
                 </span>
-                <p className="text-[11px] text-[var(--text-secondary)]">Score</p>
+                <p className="text-[11px] font-medium text-[var(--text-secondary)]">Score</p>
               </div>
             </div>
+            <span
+              className="mt-2.5 rounded-full px-3 py-0.5 text-[11px] font-semibold"
+              style={{ backgroundColor: tier.soft, color: tier.color }}
+            >
+              {tier.label}
+            </span>
           </div>
 
-          <div className="grid gap-4 sm:col-span-3 sm:grid-cols-3">
+          <div className="space-y-4 sm:col-span-8">
             <div className="surface-subtle rounded-xl p-4">
-              <p className="text-xs text-[var(--text-secondary)]">Correct Answers</p>
-              <p className="mt-1.5 text-2xl font-semibold text-[var(--text-primary)]">
-                <CountUp value={result.score} />{' '}
-                <span className="text-sm font-normal text-[var(--text-secondary)]">/ {result.totalQuestions}</span>
-              </p>
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[var(--text-primary)]">Score Breakdown</span>
+                <span className="font-mono-timer font-medium text-[var(--text-secondary)]">
+                  {correctCount} of {total} correct
+                </span>
+              </div>
+
+              <div className="mt-2.5 flex h-3 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
+                {correctPct > 0 && (
+                  <div
+                    className="h-full transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    style={{
+                      width: `${correctPct}%`,
+                      backgroundColor: 'var(--success)',
+                    }}
+                  />
+                )}
+                {incorrectPct > 0 && (
+                  <div
+                    className="h-full transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    style={{
+                      width: `${incorrectPct}%`,
+                      backgroundColor: 'var(--danger)',
+                    }}
+                  />
+                )}
+                {skippedPct > 0 && (
+                  <div
+                    className="h-full transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    style={{
+                      width: `${skippedPct}%`,
+                      backgroundColor: 'var(--text-muted)',
+                    }}
+                  />
+                )}
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--success)' }} />
+                  {correctCount} Correct
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--danger)' }} />
+                  {incorrectCount} Incorrect
+                </span>
+                {skippedCount > 0 && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--text-muted)' }} />
+                    {skippedCount} Skipped
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="surface-subtle rounded-xl p-4">
-              <p className="text-xs text-[var(--text-secondary)]">Time Taken</p>
-              <p className="mt-1.5 font-mono-timer text-2xl font-semibold text-[var(--text-primary)]">
-                {formatDuration(result.timeTakenSeconds)}
-              </p>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="surface-subtle rounded-xl p-3.5 sm:p-4">
+                <p className="text-[11px] font-medium text-[var(--text-secondary)]">Correct Answers</p>
+                <p className="mt-1 font-mono-timer text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
+                  <CountUp value={result.score} />{' '}
+                  <span className="text-xs font-normal text-[var(--text-secondary)] sm:text-sm">
+                    / {result.totalQuestions}
+                  </span>
+                </p>
+              </div>
+              <div className="surface-subtle rounded-xl p-3.5 sm:p-4">
+                <p className="text-[11px] font-medium text-[var(--text-secondary)]">Time Taken</p>
+                <p className="mt-1 font-mono-timer text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
+                  {formatDuration(result.timeTakenSeconds)}
+                </p>
+              </div>
             </div>
-            <div className="surface-subtle rounded-xl p-4">
-              <p className="text-xs text-[var(--text-secondary)]">Completion</p>
-              <p className="mt-1.5 text-sm font-semibold text-[var(--text-primary)]">
+
+            <div className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
+              <span>Completion</span>
+              <span className="font-medium text-[var(--text-primary)]">
                 {result.submissionReason === 'timer_expired' ? 'Auto-submitted on time out' : 'Submitted manually'}
-              </p>
+              </span>
             </div>
           </div>
         </section>

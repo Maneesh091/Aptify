@@ -1,6 +1,6 @@
 # Developer Update & Setup Guide (`UPDATE.md`)
 
-This guide helps teammates pull, configure, and test the latest Aptify updates (Email OTP Verification, New Homepage, and Royal-Indigo Theme).
+This guide helps teammates pull, configure, and test the latest Aptify updates (Email OTP Verification, Unified Subject Practice, Two-Stage AI Pipeline, and UI Enhancements).
 
 ---
 
@@ -56,8 +56,9 @@ flowchart LR
 2. **Root Route (`/`) Behavior**:
    - `/` now renders `HomePage.jsx` for both guests and signed-in users.
    - Authenticated users can move straight into `/dashboard` or `/admin` using the top **`Go to Dashboard →`** button.
-3. **Theme Variables Only**:
-   - Light/Dark styling uses CSS variables in `frontend/src/index.css`. Avoid hardcoding hex colors in components so both Light and Dark themes stay consistent.
+3. **Unified Practice Flow & Theme Variables**:
+   - Students now practice any subject from a single unified route (`/dashboard/practice`), with `/dashboard/general` and `/dashboard/course` redirecting automatically.
+   - Light/Dark styling uses Warm Light & Warm Dark CSS variables in `frontend/src/index.css` with radial theme transitions in `ThemeContext.jsx`. Avoid hardcoding hex colors in components so both Light and Dark themes stay consistent.
 
 ---
 
@@ -66,15 +67,18 @@ flowchart LR
 Run these checks locally before pushing:
 
 ```powershell
-# 1. Backend unit tests (9 tests)
+# 1. Python AI unit & endpoint tests (5 tests)
+pytest AI_Integration/tests/ -v
+
+# 2. Backend unit tests (9 tests)
 npm --prefix backend test
 
-# 2. Frontend production bundle
+# 3. Frontend production bundle
 npm --prefix frontend run build
 ```
 
 **Manual Smoke Test**:
-1. Open `http://localhost:5173/` → confirm `HomePage` renders in the royal-indigo & slate theme.
+1. Open `http://localhost:5173/` → confirm `HomePage` renders with smooth reveal transitions, animated 3-line mobile menu, and circular Light/Dark theme transition.
 2. Click **Sign Up** → fill in Name, real Email, Password, Role → click **Send Verification Code**.
 3. Check your email inbox for the 6-digit OTP → enter it → verify account creation and redirect to `/dashboard` (or `/admin`).
-4. Navigate back to `/` → confirm the top bar shows **`Go to Dashboard →`**.
+4. Open `/dashboard/practice` → test the custom subject practice form (preset time limits), Green/Yellow/Red difficulty badges, and scroll-stacked test cards on a mobile viewport.

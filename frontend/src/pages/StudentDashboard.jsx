@@ -129,39 +129,21 @@ export default function StudentDashboard() {
         </div>
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Link
-          to="/dashboard/general"
-          style={{ '--i': 3 }}
-          className="surface-card surface-interactive animate-enter flex items-center justify-between rounded-2xl p-5"
-        >
-          <div>
-            <p className="font-serif-display text-lg font-semibold text-[var(--text-primary)]">General Aptitude</p>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              Quantitative, logical reasoning, verbal, and applied maths.
-            </p>
-          </div>
-          <span className="text-sm font-semibold" style={{ color: 'var(--accent)' }}>
-            Open →
-          </span>
-        </Link>
-
-        <Link
-          to="/dashboard/course"
-          style={{ '--i': 4 }}
-          className="surface-card surface-interactive animate-enter flex items-center justify-between rounded-2xl p-5"
-        >
-          <div>
-            <p className="font-serif-display text-lg font-semibold text-[var(--text-primary)]">Course-Specific</p>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              Subject assessments or custom tests on any course topic.
-            </p>
-          </div>
-          <span className="text-sm font-semibold" style={{ color: 'var(--accent)' }}>
-            Open →
-          </span>
-        </Link>
-      </div>
+      <Link
+        to="/dashboard/practice"
+        style={{ '--i': 3 }}
+        className="surface-card surface-interactive animate-enter flex items-center justify-between gap-4 rounded-2xl p-5"
+      >
+        <div>
+          <p className="font-serif-display text-lg font-semibold text-[var(--text-primary)]">Practice & Scheduled Tests</p>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            Choose any subject, difficulty, and question count, or take a scheduled test.
+          </p>
+        </div>
+        <span className="shrink-0 text-sm font-semibold" style={{ color: 'var(--accent)' }}>
+          Open →
+        </span>
+      </Link>
     </div>
   );
 }

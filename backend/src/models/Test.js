@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 const testSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true },
-    section: { type: String, enum: ['general', 'course'], required: true },
+    section: { type: String, enum: ['general', 'course', 'unified'], default: 'unified' },
     topic: { type: mongoose.Schema.Types.ObjectId, ref: 'Topic', default: null },
     topicKey: { type: String, required: true, lowercase: true, trim: true },
     topicLabel: { type: String, required: true, trim: true },

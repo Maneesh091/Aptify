@@ -30,18 +30,18 @@ export async function listTopics(req, res, next) {
   }
 }
 
-// Creates a new General Aptitude or Course-Specific topic (Admin only).
+// Creates a new subject/topic (Admin only).
 export async function createTopic(req, res, next) {
   try {
-    const { name, section, description = '' } = req.body;
-    if (!name?.trim() || !['general', 'course'].includes(section)) {
-      return res.status(400).json({ message: 'Topic name and valid section (general/course) are required' });
+    const { name, section = 'unified', description = '' } = req.body;
+    if (!name?.trim()) {
+      return res.status(400).json({ message: 'Subject name is required' });
     }
 
     const slug = normalizeTopicKey(name);
     const existing = await Topic.findOne({ slug });
     if (existing) {
-      return res.status(409).json({ message: 'Topic already exists' });
+      return res.status(409).json({ message: 'Subject already exists' });
     }
 
     const topic = await Topic.create({ name: name.trim(), slug, section, description: description.trim() });
@@ -101,12 +101,12 @@ export async function listTests(req, res, next) {
   }
 }
 
-// Creates a timed test and optionally pre-warms its Groq question cache (Admin only).
+// Creates a timed test and optionally pre-warms its question bank (Admin only).
 export async function createTest(req, res, next) {
   try {
     const {
       title,
-      section,
+      section = 'unified',
       topicLabel,
       difficulty = 'medium',
       description = '',
@@ -116,8 +116,8 @@ export async function createTest(req, res, next) {
       warmCache = false,
     } = req.body;
 
-    if (!title?.trim() || !['general', 'course'].includes(section) || !topicLabel?.trim()) {
-      return res.status(400).json({ message: 'Title, section, and topic/course label are required' });
+    if (!title?.trim() || !topicLabel?.trim()) {
+      return res.status(400).json({ message: 'Title and subject name are required' });
     }
 
     const topicKey = normalizeTopicKey(topicLabel);
@@ -152,29 +152,27 @@ export async function createTest(req, res, next) {
   }
 }
 
-// Lets a student launch a Section 1 or Section 2 exam for any topic/course and enrolls them.
+// Lets a student launch a unified subject practice test and enrolls them.
 export async function createOnDemandExam(req, res, next) {
   try {
     const {
-      section = 'course',
+      section = 'unified',
       topicLabel,
       difficulty = 'medium',
-      durationMinutes = 10,
+      durationMinutes,
       questionCount = 5,
     } = req.body;
 
-    if (!['general', 'course'].includes(section) || !topicLabel?.trim()) {
-      return res.status(400).json({ message: 'Valid section and topic/course name are required' });
+    if (!topicLabel?.trim()) {
+      return res.status(400).json({ message: 'Subject name is required' });
     }
 
     const cleanLabel = topicLabel.trim();
     const topicKey = normalizeTopicKey(cleanLabel);
-    const count = Math.max(3, Math.min(Number(questionCount) || 5, 15));
-    const duration = Math.max(2, Math.min(Number(durationMinutes) || 10, 90));
+    const count = Math.max(3, Math.min(Number(questionCount) || 5, 25));
+    const duration = Math.max(5, Math.min(Number(durationMinutes) || count * 2, 180));
 
-    // Reuse an existing shared test if student hasn't attempted it, or create one.
     let test = await Test.findOne({
-      section,
       topicKey,
       difficulty,
       questionCount: count,
@@ -191,15 +189,14 @@ export async function createOnDemandExam(req, res, next) {
 
     if (!test) {
       const topicDoc = await Topic.findOne({ slug: topicKey }).lean();
-      const prefix = section === 'general' ? 'General Aptitude' : 'Course Exam';
       test = await Test.create({
-        title: `${prefix}: ${cleanLabel} (${difficulty})`,
+        title: cleanLabel,
         section,
         topic: topicDoc?._id || null,
         topicKey,
         topicLabel: cleanLabel,
         difficulty,
-        description: `LLM-powered ${cleanLabel} assessment`,
+        description: `Timed ${cleanLabel} assessment`,
         durationMinutes: duration,
         questionCount: count,
         isPublished: true,

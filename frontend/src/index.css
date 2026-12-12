@@ -20,8 +20,8 @@
   --success-soft: rgba(46, 125, 91, 0.12);
   --danger: #B8423D;
   --danger-soft: rgba(184, 66, 61, 0.11);
-  --warning: #B57621;
-  --warning-soft: rgba(181, 118, 33, 0.12);
+  --warning: #C58B17;
+  --warning-soft: rgba(197, 139, 23, 0.14);
   --shadow-card: 0 1px 2px rgba(26, 25, 22, 0.04), 0 8px 24px -16px rgba(26, 25, 22, 0.12);
   --shadow-float: 0 16px 40px -16px rgba(26, 25, 22, 0.18);
 }
@@ -45,19 +45,33 @@
   --success-soft: rgba(91, 174, 136, 0.15);
   --danger: #E06C67;
   --danger-soft: rgba(224, 108, 103, 0.15);
-  --warning: #DDA04B;
-  --warning-soft: rgba(221, 160, 75, 0.15);
+  --warning: #E8B84B;
+  --warning-soft: rgba(232, 184, 75, 0.16);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 28px -18px rgba(0, 0, 0, 0.55);
   --shadow-float: 0 20px 44px -16px rgba(0, 0, 0, 0.65);
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    overflow-x: hidden;
-    transition: background-color 220ms ease, color 220ms ease;
+    overflow-x: clip;
+    transition: background-color 420ms cubic-bezier(0.22, 1, 0.36, 1), color 320ms ease;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-new(root) {
+    z-index: 9999;
   }
 
   h1,
@@ -250,7 +264,34 @@
   transform: translate3d(0, -50%, 0);
 }
 
+.reveal-section {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-section[data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.stack-deck-card {
+  will-change: transform, opacity;
+  transform-origin: top center;
+  transition: box-shadow 220ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal-section {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
 
   .animate-enter,
   .animate-question,

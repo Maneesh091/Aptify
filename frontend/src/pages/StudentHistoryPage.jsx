@@ -1,7 +1,7 @@
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { CalmLoader } from '../components/UiPrimitives.jsx';
+import { CalmLoader, cleanTestTitle } from '../components/UiPrimitives.jsx';
 
-// Dedicated page displaying the student's completed and in-progress exams.
+// Dedicated responsive Exam History page (stacked cards on mobile, table on md+).
 export default function StudentHistoryPage() {
   const { attempts, loading } = useOutletContext();
   const navigate = useNavigate();
@@ -29,59 +29,109 @@ export default function StudentHistoryPage() {
           You have not started any exams yet.
         </div>
       ) : (
-        <div className="surface-card animate-enter overflow-x-auto rounded-2xl">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)]">
-              <tr>
-                <th className="px-5 py-3.5">Test</th>
-                <th className="px-5 py-3.5">Subject</th>
-                <th className="px-5 py-3.5">Status</th>
-                <th className="px-5 py-3.5">Score</th>
-                <th className="px-5 py-3.5 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-hairline)]">
-              {attempts.map((a) => {
-                const isDone = a.status === 'submitted';
-                const statusLabel = isDone ? 'Completed' : a.status === 'in_progress' ? 'In Progress' : 'Ready to Start';
-                return (
-                  <tr key={a._id} className="transition-colors hover:bg-[var(--bg-subtle)]/50">
-                    <td className="px-5 py-3.5 font-medium text-[var(--text-primary)]">
-                      {a.test?.title || 'Removed Test'}
-                    </td>
-                    <td className="px-5 py-3.5 text-xs text-[var(--text-secondary)]">
-                      {a.test?.topicLabel || '—'}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <span
-                        className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                        style={{
-                          backgroundColor: isDone ? 'var(--success-soft)' : 'var(--warning-soft)',
-                          color: isDone ? 'var(--success)' : 'var(--warning)',
-                        }}
-                      >
-                        {statusLabel}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 font-mono-timer text-xs text-[var(--text-primary)]">
-                      {isDone ? `${a.score}/${a.totalQuestions} (${a.percentage}%)` : '—'}
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => navigate(isDone ? `/performance/${a._id}` : `/test/${a._id}`)}
-                        className="cursor-pointer text-xs font-semibold transition hover:underline"
-                        style={{ color: 'var(--accent)' }}
-                      >
-                        {isDone ? 'View Results →' : 'Continue →'}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {/* Mobile stacked cards */}
+          <div className="flex flex-col gap-3 md:hidden">
+            {attempts.map((a, idx) => {
+              const isDone = a.status === 'submitted';
+              const statusLabel = isDone ? 'Completed' : a.status === 'in_progress' ? 'In Progress' : 'Ready to Start';
+              return (
+                <div
+                  key={a._id}
+                  style={{ '--i': idx }}
+                  className="surface-card animate-enter rounded-2xl p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-[var(--text-primary)]">
+                        {a.test?.title ? cleanTestTitle(a.test.title) : 'Removed Test'}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{a.test?.topicLabel || '—'}</p>
+                    </div>
+                    <span
+                      className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: isDone ? 'var(--success-soft)' : 'var(--warning-soft)',
+                        color: isDone ? 'var(--success)' : 'var(--warning)',
+                      }}
+                    >
+                      {statusLabel}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between border-t border-[var(--border-hairline)] pt-3">
+                    <span className="font-mono-timer text-xs font-medium text-[var(--text-primary)]">
+                      {isDone ? `Score: ${a.score}/${a.totalQuestions} (${a.percentage}%)` : 'Not finished'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => navigate(isDone ? `/performance/${a._id}` : `/test/${a._id}`)}
+                      className="cursor-pointer text-xs font-semibold"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      {isDone ? 'View Results →' : 'Continue →'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop table */}
+          <div className="surface-card animate-enter hidden overflow-x-auto rounded-2xl md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)]">
+                <tr>
+                  <th className="px-5 py-3.5">Test</th>
+                  <th className="px-5 py-3.5">Subject</th>
+                  <th className="px-5 py-3.5">Status</th>
+                  <th className="px-5 py-3.5">Score</th>
+                  <th className="px-5 py-3.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline)]">
+                {attempts.map((a) => {
+                  const isDone = a.status === 'submitted';
+                  const statusLabel = isDone ? 'Completed' : a.status === 'in_progress' ? 'In Progress' : 'Ready to Start';
+                  return (
+                    <tr key={a._id} className="transition-colors hover:bg-[var(--bg-subtle)]/50">
+                      <td className="px-5 py-3.5 font-medium text-[var(--text-primary)]">
+                        {a.test?.title ? cleanTestTitle(a.test.title) : 'Removed Test'}
+                      </td>
+                      <td className="px-5 py-3.5 text-xs text-[var(--text-secondary)]">
+                        {a.test?.topicLabel || '—'}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span
+                          className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                          style={{
+                            backgroundColor: isDone ? 'var(--success-soft)' : 'var(--warning-soft)',
+                            color: isDone ? 'var(--success)' : 'var(--warning)',
+                          }}
+                        >
+                          {statusLabel}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 font-mono-timer text-xs text-[var(--text-primary)]">
+                        {isDone ? `${a.score}/${a.totalQuestions} (${a.percentage}%)` : '—'}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => navigate(isDone ? `/performance/${a._id}` : `/test/${a._id}`)}
+                          className="cursor-pointer text-xs font-semibold transition hover:underline"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          {isDone ? 'View Results →' : 'Continue →'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );
