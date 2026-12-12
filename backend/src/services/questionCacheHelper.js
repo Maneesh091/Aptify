@@ -32,10 +32,11 @@ function toQuestionSnapshot(q) {
   };
 }
 
-// Serves shuffled questions from cache first, calling Python AI only for missing gaps.
+// Serves shuffled questions from cache first, calling Python AI only for missing gaps and preventing duplicates.
 export async function resolveQuestionsWithCache({
   section = 'unified',
   topicLabel,
+  subtopicLabel = '',
   difficulty = 'medium',
   count = 5,
   forceRefresh = false,
@@ -43,10 +44,16 @@ export async function resolveQuestionsWithCache({
   generatorFn = generateQuestions,
 }) {
   const topicKey = normalizeTopicKey(topicLabel);
-  if (!topicKey) throw new Error('Valid subject or topic name is required');
+  if (!topicKey) throw new Error('Valid core subject is required');
 
-  const existing = await cacheModel.find({ topicKey, difficulty }).lean();
-  const cached = forceRefresh ? [] : existing;
+  const cleanSubtopic = String(subtopicLabel || '').trim();
+  const subtopicKey = normalizeTopicKey(cleanSubtopic);
+  const poolQuery = subtopicKey ? { topicKey, subtopicKey } : { topicKey };
+
+  // Load all cached questions for this core subject + subtopic to block cross-difficulty duplicates.
+  const existingAll = await cacheModel.find(poolQuery).lean();
+  const matching = existingAll.filter((q) => !q.difficulty || q.difficulty === difficulty);
+  const cached = forceRefresh ? [] : matching;
 
   if (cached.length >= count) {
     return {
@@ -56,11 +63,12 @@ export async function resolveQuestionsWithCache({
   }
 
   const missingCount = count - cached.length;
-  const excludeQuestions = existing.map((q) => q.questionText).filter(Boolean);
+  const excludeQuestions = existingAll.map((q) => q.questionText).filter(Boolean);
   const seenStems = new Set(excludeQuestions.map(normalizeQuestionStem));
 
   const { questions: generated, model } = await generatorFn({
     topicLabel,
+    subtopicLabel: cleanSubtopic,
     difficulty,
     count: missingCount,
     excludeQuestions,
@@ -73,21 +81,33 @@ export async function resolveQuestionsWithCache({
     return true;
   });
 
-  const savedDocs = uniqueGenerated.length
-    ? await cacheModel.insertMany(
-        uniqueGenerated.map((q) => ({
-          section,
-          topicKey,
-          topicLabel: topicLabel.trim(),
-          difficulty,
-          questionText: q.questionText,
-          options: q.options,
-          correctOptionIndex: q.correctOptionIndex,
-          explanation: q.explanation,
-          model,
-        }))
-      )
-    : [];
+  let savedDocs = [];
+  if (uniqueGenerated.length) {
+    const docsToInsert = uniqueGenerated.map((q) => ({
+      section,
+      topicKey,
+      topicLabel: topicLabel.trim(),
+      subtopicKey,
+      subtopicLabel: cleanSubtopic,
+      difficulty,
+      questionText: q.questionText,
+      questionKey: normalizeQuestionStem(q.questionText),
+      options: q.options,
+      correctOptionIndex: q.correctOptionIndex,
+      explanation: q.explanation,
+      model,
+    }));
+
+    try {
+      savedDocs = await cacheModel.insertMany(docsToInsert, { ordered: false });
+    } catch (err) {
+      if (err?.code === 11000 || Array.isArray(err?.writeErrors)) {
+        savedDocs = Array.isArray(err?.insertedDocs) ? err.insertedDocs : [];
+      } else {
+        throw err;
+      }
+    }
+  }
 
   const combined = [
     ...cached,

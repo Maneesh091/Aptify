@@ -1,17 +1,21 @@
 # Developer Update & Setup Guide (`UPDATE.md`)
 
-This guide helps teammates pull, configure, and test the latest Aptify updates (Email OTP Verification, Unified Subject Practice, Two-Stage AI Pipeline, and UI Enhancements).
+This guide helps teammates pull, configure, and test the latest Aptify updates (60-Subject / 579-Subtopic Catalog, Student Notifications, Admin Folder Question Library, Email OTP Verification, Profile Photo Upload, and Responsive UI Polish).
 
 ---
 
-## 1. Install New Dependencies
+## 1. Install Dependencies & Re-Seed Catalog
 
-`nodemailer` was added to `backend/package.json`. After pulling, run:
+After pulling, make sure dependencies and the updated subject/subtopic catalog are synced:
 
 ```powershell
+pip install -r AI_Integration/requirements.txt
 npm --prefix backend install
 npm --prefix frontend install
+npm --prefix backend run seed
 ```
+
+> **Catalog & Unique Question Cache**: Seeding syncs **60 Core Subjects & 579 Subtopics** (`backend/src/data/subjectCatalog.js`) and builds the `QuestionCache` unique compound index `{ topicKey: 1, subtopicKey: 1, questionKey: 1 }`. Always restart `uvicorn AI_Integration.app:app --port 8000 --reload` so the Python service runs the latest `subtopicLabel` schema and code-fence prompt formatting.
 
 ---
 
@@ -54,11 +58,12 @@ flowchart LR
    - Use `POST /api/auth/register/request-otp` followed by `POST /api/auth/register/verify-otp`.
    - Existing/seeded users (like `admin@aptify.local`) still sign in normally via `POST /api/auth/login`.
 2. **Root Route (`/`) Behavior**:
-   - `/` now renders `HomePage.jsx` for both guests and signed-in users.
-   - Authenticated users can move straight into `/dashboard` or `/admin` using the top **`Go to Dashboard →`** button.
-3. **Unified Practice Flow & Theme Variables**:
-   - Students now practice any subject from a single unified route (`/dashboard/practice`), with `/dashboard/general` and `/dashboard/course` redirecting automatically.
-   - Light/Dark styling uses Warm Light & Warm Dark CSS variables in `frontend/src/index.css` with radial theme transitions in `ThemeContext.jsx`. Avoid hardcoding hex colors in components so both Light and Dark themes stay consistent.
+   - `/` renders `HomePage.jsx` for both guests and signed-in users, featuring a fixed-height looping subject preview, review carousel, minimal footer, and **`Go to Dashboard`** navigation.
+3. **Unified Practice Flow, Notifications & Avatar API**:
+   - Students create custom practice tests using the inline Core Subject & Subtopic type-to-filter selector in `/dashboard/practice` and search scheduled tests with the unified single-bar filter.
+   - Admin-published test notifications arrive via `GET /api/notifications` (`PATCH /api/notifications/read`), making the top-right notification pill ring and glow until opened or marked read.
+   - Profile avatars upload cleanly via `PATCH /api/auth/avatar` and `DELETE /api/auth/avatar` (≤ 2 MB PNG/JPG/WebP).
+   - Light/Dark styling uses Warm Light & Warm Dark CSS variables in `frontend/src/index.css` with radial theme transitions in `ThemeContext.jsx`. Avoid hardcoding hex colors in components so both themes stay consistent.
 
 ---
 
@@ -78,7 +83,6 @@ npm --prefix frontend run build
 ```
 
 **Manual Smoke Test**:
-1. Open `http://localhost:5173/` → confirm `HomePage` renders with smooth reveal transitions, animated 3-line mobile menu, and circular Light/Dark theme transition.
-2. Click **Sign Up** → fill in Name, real Email, Password, Role → click **Send Verification Code**.
-3. Check your email inbox for the 6-digit OTP → enter it → verify account creation and redirect to `/dashboard` (or `/admin`).
-4. Open `/dashboard/practice` → test the custom subject practice form (preset time limits), Green/Yellow/Red difficulty badges, and scroll-stacked test cards on a mobile viewport.
+1. Open `http://localhost:5173/` → confirm the looping subject preview, review carousel, and Light/Dark radial reveal work without vertical layout shift.
+2. Open `/dashboard/practice` → type in **Core Subject** & **Subtopic** to select from the 60/579 catalog, verify the minimal scheduled search bar (`subject`, `subtopic`, `difficulty`), and inspect the top-right **Notifications** bell + scroll-stacked cards on mobile.
+3. Open `/admin/questions` → click any cached subject card to inspect its centered translucent folder window and per-question `Remove` confirmation.

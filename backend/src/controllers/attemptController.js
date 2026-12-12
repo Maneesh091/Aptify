@@ -64,6 +64,7 @@ function formatActiveExamPayload(attempt) {
     testTitle: attempt.test.title,
     section: attempt.test.section,
     topicLabel: attempt.test.topicLabel,
+    subtopicLabel: attempt.test.subtopicLabel || '',
     questionSource: attempt.questionSource,
     questions: sanitizeQuestionsForStudent(attempt.assignedQuestions),
     answers: attempt.answers,
@@ -122,6 +123,7 @@ export async function startAttempt(req, res, next) {
         const { questions, source } = await getQuestionsForExam({
           section: attempt.test.section,
           topicLabel: attempt.test.topicLabel,
+          subtopicLabel: attempt.test.subtopicLabel || '',
           difficulty: attempt.test.difficulty,
           count: attempt.test.questionCount,
         });
@@ -212,7 +214,7 @@ export async function submitAttempt(req, res, next) {
 export async function getMyAttempts(req, res, next) {
   try {
     const attempts = await Attempt.find({ student: req.user._id })
-      .populate('test', 'title section topicLabel difficulty durationMinutes questionCount')
+      .populate('test', 'title section topicLabel subtopicLabel difficulty durationMinutes questionCount')
       .select('-assignedQuestions')
       .sort({ updatedAt: -1 })
       .lean();
@@ -232,7 +234,7 @@ export async function getAttemptResult(req, res, next) {
         : { _id: req.params.attemptId, student: req.user._id };
 
     const attempt = await Attempt.findOne(query)
-      .populate('test', 'title section topicLabel difficulty durationMinutes')
+      .populate('test', 'title section topicLabel subtopicLabel difficulty durationMinutes')
       .populate('student', 'name email');
 
     if (!attempt) return res.status(404).json({ message: 'Attempt not found' });

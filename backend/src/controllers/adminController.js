@@ -7,9 +7,9 @@ import { getQuestionsForExam, normalizeTopicKey } from '../services/questionServ
 export async function getStudentsOverview(_req, res, next) {
   try {
     const [students, attempts] = await Promise.all([
-      User.find({ role: 'student' }).select('name email createdAt').sort({ createdAt: -1 }).lean(),
+      User.find({ role: 'student' }).select('name email avatar createdAt').sort({ createdAt: -1 }).lean(),
       Attempt.find({})
-        .populate('test', 'title section topicLabel difficulty durationMinutes')
+        .populate('test', 'title section topicLabel subtopicLabel difficulty durationMinutes')
         .select('-assignedQuestions -answers')
         .sort({ updatedAt: -1 })
         .lean(),
@@ -60,12 +60,19 @@ export async function getTestEnrollments(req, res, next) {
   }
 }
 
-// Lists cached questions and summary counts grouped by subject and difficulty.
+// Lists cached questions and summary counts grouped by subject, subtopic, and difficulty.
 export async function getQuestionCache(req, res, next) {
   try {
     const filter = {};
     if (req.query.topicKey) {
       filter.topicKey = normalizeTopicKey(req.query.topicKey);
+    }
+    if (req.query.subtopicKey !== undefined) {
+      const cleanSub = normalizeTopicKey(req.query.subtopicKey);
+      filter.subtopicKey = cleanSub ? cleanSub : { $in: ['', null] };
+    }
+    if (req.query.difficulty) {
+      filter.difficulty = String(req.query.difficulty).toLowerCase().trim();
     }
 
     const [questions, summary] = await Promise.all([
@@ -73,11 +80,17 @@ export async function getQuestionCache(req, res, next) {
       QuestionCache.aggregate([
         {
           $group: {
-            _id: { topicKey: '$topicKey', topicLabel: '$topicLabel', difficulty: '$difficulty' },
+            _id: {
+              topicKey: '$topicKey',
+              topicLabel: '$topicLabel',
+              subtopicKey: { $ifNull: ['$subtopicKey', ''] },
+              subtopicLabel: { $ifNull: ['$subtopicLabel', ''] },
+              difficulty: '$difficulty',
+            },
             count: { $sum: 1 },
           },
         },
-        { $sort: { '_id.topicLabel': 1, '_id.difficulty': 1 } },
+        { $sort: { '_id.topicLabel': 1, '_id.subtopicLabel': 1, '_id.difficulty': 1 } },
       ]),
     ]);
 
@@ -87,17 +100,18 @@ export async function getQuestionCache(req, res, next) {
   }
 }
 
-// Pre-generates and saves practice questions for a subject ahead of exams.
+// Pre-generates and saves practice questions for a subject and subtopic ahead of exams.
 export async function warmQuestionCache(req, res, next) {
   try {
-    const { section = 'unified', topicLabel, difficulty = 'medium', count = 5 } = req.body;
+    const { section = 'unified', topicLabel, subtopicLabel = '', difficulty = 'medium', count = 5 } = req.body;
     if (!topicLabel?.trim()) {
-      return res.status(400).json({ message: 'Subject name is required' });
+      return res.status(400).json({ message: 'Core subject name is required' });
     }
 
     const result = await getQuestionsForExam({
       section,
       topicLabel: topicLabel.trim(),
+      subtopicLabel: String(subtopicLabel || '').trim(),
       difficulty,
       count: Math.max(1, Math.min(Number(count) || 5, 25)),
       forceRefresh: true,
@@ -109,13 +123,17 @@ export async function warmQuestionCache(req, res, next) {
   }
 }
 
-// Clears either a single cached question or all questions for a topicKey.
+// Clears either a single cached question or all questions for a topicKey (+ optional subtopicKey).
 export async function clearQuestionCache(req, res, next) {
   try {
     if (req.query.id) {
       await QuestionCache.findByIdAndDelete(req.query.id);
     } else if (req.query.topicKey) {
-      await QuestionCache.deleteMany({ topicKey: normalizeTopicKey(req.query.topicKey) });
+      const delFilter = { topicKey: normalizeTopicKey(req.query.topicKey) };
+      if (req.query.subtopicKey) {
+        delFilter.subtopicKey = normalizeTopicKey(req.query.subtopicKey);
+      }
+      await QuestionCache.deleteMany(delFilter);
     } else {
       return res.status(400).json({ message: 'Provide id or topicKey to clear cache' });
     }

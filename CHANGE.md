@@ -1,10 +1,28 @@
 # Recent Changes (`CHANGE.md`)
 
-Summary of recent updates on `uday-dev`, organized by milestone from latest to earlier.
+Summary of recent updates, organized by milestone from latest to earlier.
 
 ---
 
-## 0. Unified Subject Flow, Two-Stage AI Pipeline & UI Enhancements
+## 0. Core Subject & Subtopic Pipeline, Student Notifications, Admin Folder Library & UX Polish
+
+### AI & Backend (`AI_Integration/`, `backend/`)
+- **[AI_Integration/app.py](AI_Integration/app.py)** & **[AI_Integration/generator.py](AI_Integration/generator.py)**: Added `subtopicLabel` (`scope_focus`) to `GenerateRequest` and two-stage prompts (`PLAN_PROMPT` → `AUTHOR_PROMPT`), plus instructions to wrap code snippets, SQL, and reference data inside markdown triple-backtick code fences.
+- **[backend/src/data/subjectCatalog.js](backend/src/data/subjectCatalog.js)** *(NEW)*, **[backend/src/seed/seedData.js](backend/src/seed/seedData.js)** & **[backend/src/controllers/testController.js](backend/src/controllers/testController.js)**: Added a curated catalog of **60 Core Subjects and 579 Subtopics**, persisted via seed and merged dynamically for student selection.
+- **[backend/src/models/QuestionCache.js](backend/src/models/QuestionCache.js)**, **[backend/src/services/questionCacheHelper.js](backend/src/services/questionCacheHelper.js)** & **[backend/src/controllers/adminController.js](backend/src/controllers/adminController.js)**: Added `subtopicKey`, `subtopicLabel`, and normalized `questionKey` with a unique compound index `{ topicKey: 1, subtopicKey: 1, questionKey: 1 }` to eliminate duplicate questions across difficulty tiers, plus subtopic/difficulty filtering and single-question deletion in Admin cache endpoints.
+- **[backend/src/models/Test.js](backend/src/models/Test.js)**, **[backend/src/models/User.js](backend/src/models/User.js)**, **[backend/src/routes/testRoutes.js](backend/src/routes/testRoutes.js)** & **[backend/src/routes/authRoutes.js](backend/src/routes/authRoutes.js)**: Added admin-published test notifications (`GET /api/notifications`, `PATCH /api/notifications/read`) tracking `publishedByAdmin`, `publishedAt`, and `notificationsReadAt`, plus profile avatar endpoints (`PATCH /api/auth/avatar`, `DELETE /api/auth/avatar`).
+
+### Frontend (`frontend/`)
+- **Subject + Subtopic Picker & Minimal Scheduled Search ([UiPrimitives.jsx](frontend/src/components/UiPrimitives.jsx), [StudentSectionPage.jsx](frontend/src/pages/StudentSectionPage.jsx))**: Replaced dropdown overlays and cluttered subject pills with an inline type-to-filter `SubjectSubtopicPicker` and a single minimal search bar filtering scheduled tests live by core subject (including acronyms), subtopic, and difficulty.
+- **Sticky Top Notification Bar ([AppShell.jsx](frontend/src/components/AppShell.jsx), [Sidebar.jsx](frontend/src/components/Sidebar.jsx), [StudentLayout.jsx](frontend/src/pages/StudentLayout.jsx), [index.css](frontend/src/index.css))**: Added a clean sticky top utility bar (`z-20`, keeping the sidebar retractor visible at `z-30`) with a ringing and glowing `NotificationBell` (`.bell-ring` / `.bell-glow`) that polls every `15s` + on window focus, displays a centered mobile sheet (`< sm`), and auto-closes on page scroll (`useDismissibleLayer`).
+- **Readable Code Boxes & Theme-Matched Controls ([UiPrimitives.jsx](frontend/src/components/UiPrimitives.jsx), [TestRunnerPage.jsx](frontend/src/pages/TestRunnerPage.jsx), [PerformancePage.jsx](frontend/src/pages/PerformancePage.jsx))**: Added `<QuestionStem>` to format fenced and inline code/tables in dedicated monospace containers, replaced native `<select>` controls with theme-matched `<SelectField>` menus, aligned smooth `<Expander>` panels, and removed arrow glyphs across all buttons.
+- **Admin Folder Library & Mobile Responsiveness ([AdminQuestionsPage.jsx](frontend/src/pages/AdminQuestionsPage.jsx), [AdminDashboard.jsx](frontend/src/pages/AdminDashboard.jsx), [AdminStudentsPage.jsx](frontend/src/pages/AdminStudentsPage.jsx), [StudentDashboard.jsx](frontend/src/pages/StudentDashboard.jsx), [HomePage.jsx](frontend/src/pages/HomePage.jsx))**: Added a compact centered translucent folder popup window in Admin Question Library with numbered file rows and per-question `Remove` confirmation, shared `<MobileFadeStack>` card transitions across Student & Admin mobile lists, tap-to-inspect support on the 3D `TopicMasteryWeb`, and fixed-height `HomePage` loop preview with dynamic `SmoothNumber` stats, review carousel, and minimal single-line footer.
+
+> Verification: `pytest AI_Integration/tests/ -v` (**5 passed**), `npm --prefix backend test` (**9 passed**), `npm --prefix frontend run build` (**64 modules built**).
+
+---
+
+## 1. Unified Subject Flow, Two-Stage AI Pipeline & UI Enhancements
 
 ### AI & Backend (`AI_Integration/`, `backend/`)
 - **[AI_Integration/generator.py](AI_Integration/generator.py)** & **[AI_Integration/app.py](AI_Integration/app.py)**: Replaced the section-based prompt with a two-stage LangChain LCEL pipeline (`PLAN_PROMPT` + `SubtopicPlan` → `AUTHOR_PROMPT` + `QuestionBatch`) and removed `section` from `POST /generate`.
@@ -24,7 +42,7 @@ Summary of recent updates on `uday-dev`, organized by milestone from latest to e
 
 ---
 
-## 1. 6-Digit Email OTP Verification for New Accounts (Prior Milestone)
+## 2. 6-Digit Email OTP Verification for New Accounts (Prior Milestone)
 
 New users must verify their email with a 6-digit one-time passcode before their account is created in MongoDB.
 
@@ -49,7 +67,7 @@ New users must verify their email with a 6-digit one-time passcode before their 
 
 ---
 
-## 2. Royal-Indigo & Slate UI Color Theme
+## 3. Royal-Indigo & Slate UI Color Theme
 
 Updated the CSS design tokens without altering any existing dashboard/test page layouts:
 - **[frontend/src/index.css](frontend/src/index.css)** *(MODIFIED)*:
@@ -60,7 +78,7 @@ Updated the CSS design tokens without altering any existing dashboard/test page 
 
 ---
 
-## 3. Public Homepage & Navigation Updates
+## 4. Public Homepage & Navigation Updates
 
 - **[frontend/src/pages/HomePage.jsx](frontend/src/pages/HomePage.jsx)** *(NEW)*: Clean landing page at `/` featuring:
   - Sticky top navbar with **Login** / **Sign Up** for guests, and a **`Go to Dashboard →`** button for signed-in students/admins.
@@ -70,7 +88,7 @@ Updated the CSS design tokens without altering any existing dashboard/test page 
 
 ---
 
-## 4. Verification Snapshot
+## 5. Verification Snapshot
 
 - `npm --prefix backend test`: **9 / 9** unit tests passing.
 - `npm --prefix frontend run build`: Production Vite build succeeded (`61 modules transformed`).

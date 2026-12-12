@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import UserAvatar from '../components/UserAvatar.jsx';
-import { CalmLoader, TopicMasteryPlot } from '../components/UiPrimitives.jsx';
+import { CalmLoader, MobileFadeStack, TopicMasteryPlot, cleanTestTitle } from '../components/UiPrimitives.jsx';
 
 // Dedicated Admin Students page with animated average-score plot, search, and detail modal.
 export default function AdminStudentsPage() {
@@ -75,19 +75,17 @@ export default function AdminStudentsPage() {
           className="input-classic w-full sm:max-w-md"
         />
 
-        {/* Mobile stacked student cards */}
-        <div className="space-y-3 md:hidden">
-          {filteredStudents.length === 0 ? (
-            <div className="surface-card rounded-2xl p-6 text-center text-sm text-[var(--text-secondary)]">
-              No matching students found.
-            </div>
-          ) : (
-            filteredStudents.map((student, idx) => (
-              <div
-                key={student._id}
-                style={{ '--i': idx }}
-                className="surface-card animate-enter space-y-3 rounded-2xl p-4"
-              >
+        {/* Mobile sticky fade-stack student cards */}
+        {filteredStudents.length === 0 ? (
+          <div className="surface-card rounded-2xl p-6 text-center text-sm text-[var(--text-secondary)] md:hidden">
+            No matching students found.
+          </div>
+        ) : (
+          <MobileFadeStack
+            items={filteredStudents}
+            keyExtractor={(student) => student._id}
+            renderItem={(student, idx) => (
+              <div style={{ '--i': idx }} className="surface-card animate-enter space-y-3 rounded-2xl p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <UserAvatar name={student.name} avatar={student.avatar} size="sm" />
@@ -110,16 +108,15 @@ export default function AdminStudentsPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedStudent(student)}
-                    className="cursor-pointer font-semibold transition hover:underline"
-                    style={{ color: 'var(--accent)' }}
+                    className="btn-secondary !h-8 !px-3 !text-xs"
                   >
-                    View History →
+                    View History
                   </button>
                 </div>
               </div>
-            ))
-          )}
-        </div>
+            )}
+          />
+        )}
 
         {/* Desktop students table */}
         <div className="surface-card hidden overflow-x-auto rounded-2xl md:block">
@@ -164,7 +161,7 @@ export default function AdminStudentsPage() {
                         className="cursor-pointer text-xs font-semibold transition hover:underline"
                         style={{ color: 'var(--accent)' }}
                       >
-                        View History →
+                        View History
                       </button>
                     </td>
                   </tr>
@@ -210,7 +207,9 @@ export default function AdminStudentsPage() {
                     className="surface-subtle flex flex-col gap-2 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div>
-                      <p className="text-sm font-semibold text-[var(--text-primary)]">{a.test?.title || 'Test'}</p>
+                      <p className="text-sm font-semibold text-[var(--text-primary)]">
+                        {a.test?.title ? cleanTestTitle(a.test.title) : 'Test'}
+                      </p>
                       <p className="text-xs text-[var(--text-secondary)]">
                         {a.test?.topicLabel} · {a.status === 'submitted' ? 'Completed' : 'In Progress'}
                       </p>
@@ -227,7 +226,7 @@ export default function AdminStudentsPage() {
                             className="mt-1 cursor-pointer text-xs font-semibold hover:underline"
                             style={{ color: 'var(--accent)' }}
                           >
-                            Full Report →
+                            Full Report
                           </button>
                         </>
                       ) : (

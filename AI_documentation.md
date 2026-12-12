@@ -71,7 +71,8 @@ Minimal FastAPI application (`app = FastAPI(title="Aptify AI Integration", versi
 #### Request Model: `GenerateRequest`
 | Field | Type / Constraint | Default | Description |
 | --- | --- | --- | --- |
-| `topicLabel` | `str` (`min_length=1`) | Required | Unified subject or topic name (e.g., `"Operating Systems"`, `"Logical Reasoning"`) |
+| `topicLabel` | `str` (`min_length=1`) | Required | Core subject or topic name (e.g., `"Operating Systems"`, `"Quantitative Aptitude"`) |
+| `subtopicLabel` | `str` | `""` | Optional focused subtopic under `topicLabel` (e.g., `"Deadlocks"`, `"Percentages & Profit-Loss"`) |
 | `difficulty` | `"easy" \| "medium" \| "hard"` | `"medium"` | Selects difficulty rubric in `DIFFICULTY_GUIDES` |
 | `count` | `int` (`1 <= count <= 25`) | `5` | Number of unique MCQs requested |
 | `excludeQuestions` | `list[str]` | `[]` | Existing question stems to avoid repeating or paraphrasing |
@@ -99,15 +100,17 @@ Because `override=False` is set, any environment variables already injected into
 - `MAX_RETRIES = 1`: Limits LangChain's `ChatGroq` client to at most 1 automatic retry per invocation.
 - `RATE_LIMITER = InMemoryRateLimiter(requests_per_second=4.0, check_every_n_seconds=0.1, max_bucket_size=8.0)`: Shared across all concurrent FastAPI requests in the persistent `uvicorn` process to pace outgoing Groq requests smoothly.
 
-#### Two-Stage Topic & Difficulty Pipeline
-- **`DIFFICULTY_GUIDES`**:
-  - `easy`: Core definitions, fundamental rules, and direct single-step recall or arithmetic with clear distractors.
-  - `medium`: Multi-step application, scenario or trace reasoning, and practical trade-offs with plausible distractors.
-  - `hard`: Synthesis across concepts, subtle edge cases, failure/complexity analysis, and tight distractors.
+- **Two-Stage Subtopic & Difficulty Pipeline**:
+  - Uses `_format_scope(topic_label, subtopic_label)` (`"{topic_label} — {subtopic_label}"` when a subtopic is given) so generation stays tightly scoped to the selected subject and subtopic.
+  - **`DIFFICULTY_GUIDES`**:
+    - `easy`: Core definitions, fundamental rules, and direct single-step recall or arithmetic with clear distractors.
+    - `medium`: Multi-step application, scenario or trace reasoning, and practical trade-offs with plausible distractors.
+    - `hard`: Synthesis across concepts, subtle edge cases, failure/complexity analysis, and tight distractors.
 - **Stage 1 — `PLAN_PROMPT` (`ChatPromptTemplate` -> `SubtopicPlan`)**:
-  - Breaks `{topic_label}` into `{count}` distinct, non-overlapping subtopics tailored to `{difficulty}`, injected with `{variation_seed}` (`uuid4().hex[:8]`) and `{avoid_block}` so subtopic selection avoids repeating previously generated angles.
+  - Breaks `{scope_focus}` into `{count}` distinct, non-overlapping subtopic angles tailored to `{difficulty}`, injected with `{variation_seed}` (`uuid4().hex[:8]`) and `{avoid_block}` so angles never repeat previously generated stems.
 - **Stage 2 — `AUTHOR_PROMPT` (`ChatPromptTemplate` -> `QuestionBatch`)**:
-  - Receives the numbered `{subtopics_block}` alongside `{difficulty}`, `{difficulty_guide}`, `{variation_seed}`, and `{avoid_block}`, authoring 1 original MCQ per assigned subtopic with 4 distinct non-empty options, integer `correctOptionIndex` in `0..3`, and an explanation under 25 words.
+  - Receives the numbered `{subtopics_block}` alongside `{topic_label}`, `{subtopic_label}`, `{scope_focus}`, `{difficulty}`, `{difficulty_guide}`, `{variation_seed}`, and `{avoid_block}`.
+  - Authors 1 original MCQ per assigned subtopic with 4 distinct non-empty options, integer `correctOptionIndex` in `0..3`, an explanation under 25 words, and instructions to wrap any multi-line code snippet, SQL query, terminal output, or structured table inside markdown triple-backtick code fences separated from question prose.
 
 #### Pydantic Output Schemas & Validators
 - **`SubtopicPlan(BaseModel)`**:
@@ -153,8 +156,8 @@ Pytest suite verifying the AI module offline (no live Groq network calls require
 ## 5. Backend Connection (`backend/`)
 
 The Node.js backend interacts with `AI_Integration/` through two services:
-- **`backend/src/services/aiServiceClient.js`**: Sends HTTP `POST` requests (`topicLabel`, `difficulty`, `count`, `excludeQuestions`) to `${process.env.AI_SERVICE_URL || 'http://127.0.0.1:8000'}/generate` and translates HTTP/network errors into clear messages.
-- **`backend/src/services/questionCacheHelper.js`**: Queries MongoDB `QuestionCache` by `{ topicKey, difficulty }` first; on cache miss (or `forceRefresh`), forwards all existing cached `questionText` stems as `excludeQuestions` to `generateQuestions(...)`, deduplicates returned items, and persists new MCQs in MongoDB.
+- **`backend/src/services/aiServiceClient.js`**: Sends HTTP `POST` requests (`topicLabel`, `subtopicLabel`, `difficulty`, `count`, `excludeQuestions`) to `${process.env.AI_SERVICE_URL || 'http://127.0.0.1:8000'}/generate` and translates HTTP/network errors into clear messages.
+- **`backend/src/services/questionCacheHelper.js`**: Queries MongoDB `QuestionCache` by `{ topicKey, subtopicKey, difficulty }` first; on cache miss (or `forceRefresh`), forwards all existing cached `questionText` stems across that `(topicKey, subtopicKey)` scope as `excludeQuestions` to `generateQuestions(...)`, deduplicates returned items via normalized `questionKey`, and persists unique MCQs under the compound unique index `{ topicKey: 1, subtopicKey: 1, questionKey: 1 }`.
 
 ---
 

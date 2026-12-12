@@ -36,14 +36,14 @@ DIFFICULTY_GUIDES = {
 PLAN_PROMPT = ChatPromptTemplate.from_messages([
     (
         "system",
-        "You are a curriculum designer. Break a subject into distinct subtopics for an exam.\n"
-        'Output ONLY valid JSON matching: {{"subtopics":["subtopic1","subtopic2"]}}.\n'
-        "Rules: Pick distinct, non-overlapping subtopics tailored to the requested difficulty.",
+        "You are a curriculum designer. Break the requested subject/subtopic focus into distinct exam concept angles.\n"
+        'Output ONLY valid JSON matching: {{"subtopics":["angle1","angle2"]}}.\n'
+        "Rules: Keep every angle strictly inside the requested focus and calibrated to the requested difficulty.",
     ),
     (
         "human",
-        'Subject: "{topic_label}" | Difficulty: {difficulty} | Needed subtopics: {count} (seed: {variation_seed}).\n'
-        "Avoid overlapping angles from these existing questions:\n{avoid_block}",
+        'Focus: "{scope_focus}" | Difficulty: {difficulty} | Needed angles: {count} (seed: {variation_seed}).\n'
+        "Avoid overlapping concepts from these existing questions:\n{avoid_block}",
     ),
 ])
 
@@ -53,13 +53,14 @@ AUTHOR_PROMPT = ChatPromptTemplate.from_messages([
         "You are an expert exam author. Write original, accurate multiple-choice questions.\n"
         'Output ONLY valid JSON matching: {{"questions":[{{"questionText":"str","options":["a","b","c","d"],"correctOptionIndex":0,"explanation":"str"}}]}}.\n'
         "Difficulty ({difficulty}): {difficulty_guide}\n"
-        "Constraints: Write 1 MCQ per assigned subtopic, with 4 distinct non-empty options, integer correctOptionIndex in 0..3, "
-        "concise explanation under 25 words, and NEVER repeat or paraphrase anything in the avoid list.",
+        "Constraints: Write 1 MCQ per assigned angle strictly within the requested focus, with 4 distinct non-empty options, "
+        "integer correctOptionIndex in 0..3, concise explanation under 25 words, and NEVER repeat or paraphrase anything in the avoid list. "
+        "Whenever a question includes code snippets, schemas, tables, or sample input/output, wrap that material cleanly inside a markdown fenced block (```lang\\n...\\n```) separated from the question sentence.",
     ),
     (
         "human",
-        'Generate {count} {difficulty}-difficulty MCQs for "{topic_label}".\n'
-        "Assigned subtopics:\n{subtopics_block}\n"
+        'Generate {count} {difficulty}-difficulty MCQs for "{scope_focus}".\n'
+        "Assigned concept angles:\n{subtopics_block}\n"
         "Variation seed: {variation_seed}\n"
         "Avoid repeating:\n{avoid_block}",
     ),
@@ -161,6 +162,7 @@ def build_chain(
 async def agenerate_questions(
     *,
     topic_label: str,
+    subtopic_label: str = "",
     difficulty: Literal["easy", "medium", "hard"] = "medium",
     count: int = 5,
     exclude_questions: list[str] | None = None,
@@ -168,13 +170,15 @@ async def agenerate_questions(
     model: str | None = None,
     chain_factory: Callable[..., object] = build_chain,
 ) -> dict:
-    """Two-stage topic pipeline: plans distinct subtopics first, then authors validated MCQs."""
+    """Two-stage subject+subtopic pipeline: plans distinct angles first, then authors validated MCQs."""
     resolved_key = api_key or os.getenv("GROQ_API_KEY", "")
     if not resolved_key:
         raise RuntimeError("GROQ_API_KEY is missing in environment configuration")
 
     resolved_model = model or os.getenv("GROQ_MODEL") or DEFAULT_GROQ_MODEL
     clean_topic = topic_label.strip()
+    clean_subtopic = str(subtopic_label or "").strip()
+    scope_focus = f"{clean_topic} — {clean_subtopic}" if clean_subtopic else clean_topic
     total_needed = max(1, min(int(count or 5), 25))
     avoid_list = [q.strip() for q in (exclude_questions or []) if str(q).strip()]
     seen_stems = {_normalize_stem(q) for q in avoid_list}
@@ -191,10 +195,10 @@ async def agenerate_questions(
         recent_avoid = avoid_list[-25:]
         avoid_block = "\n".join(f"- {q}" for q in recent_avoid) if recent_avoid else "- None"
 
-        # Stage 1: Plan distinct subtopics for the subject.
+        # Stage 1: Plan distinct concept angles inside the requested core subject and subtopic.
         plan_chain = chain_factory(resolved_model, 600, resolved_key, schema=SubtopicPlan, prompt=PLAN_PROMPT)
         plan_raw = await plan_chain.ainvoke({
-            "topic_label": clean_topic,
+            "scope_focus": scope_focus,
             "difficulty": difficulty,
             "count": batch_count,
             "variation_seed": seed,
@@ -204,11 +208,11 @@ async def agenerate_questions(
         subtopics = plan.subtopics[:batch_count]
         subtopics_block = "\n".join(f"{idx + 1}. {sub}" for idx, sub in enumerate(subtopics))
 
-        # Stage 2: Author MCQs mapped to the planned subtopics.
+        # Stage 2: Author MCQs mapped to the planned concept angles.
         max_tokens = min(4000, batch_count * 550 + 800)
         author_chain = chain_factory(resolved_model, max_tokens, resolved_key, schema=QuestionBatch, prompt=AUTHOR_PROMPT)
         batch_raw = await author_chain.ainvoke({
-            "topic_label": clean_topic,
+            "scope_focus": scope_focus,
             "difficulty": difficulty,
             "difficulty_guide": DIFFICULTY_GUIDES.get(difficulty, DIFFICULTY_GUIDES["medium"]),
             "count": batch_count,

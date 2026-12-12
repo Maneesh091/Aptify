@@ -90,7 +90,7 @@ export default function StudentDashboard() {
 
       <ChalkThoughtBar thought={dailyThought?.thought} author={dailyThought?.author} />
 
-      <div className="flex flex-wrap gap-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
         {[
           { label: 'Tests Started', value: attempts.length, color: 'var(--text-primary)' },
           { label: 'Completed', value: submittedAttempts.length, color: 'var(--success)' },
@@ -99,7 +99,9 @@ export default function StudentDashboard() {
           <div
             key={stat.label}
             style={{ '--i': idx }}
-            className="surface-card animate-enter flex items-baseline gap-2.5 rounded-xl px-4 py-2.5"
+            className={`surface-card animate-enter flex items-baseline justify-between gap-2.5 rounded-xl px-4 py-2.5 sm:justify-start ${
+              idx === 2 ? 'col-span-2 sm:col-span-1' : ''
+            }`}
           >
             <span className="text-xs font-medium text-[var(--text-secondary)]">{stat.label}</span>
             <span className="text-lg font-semibold" style={{ color: stat.color }}>
@@ -109,12 +111,12 @@ export default function StudentDashboard() {
         ))}
       </div>
 
-      <section style={{ '--i': 2 }} className="surface-card animate-enter rounded-2xl p-6">
+      <section style={{ '--i': 2 }} className="surface-card animate-enter rounded-2xl p-4 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">Topic Mastery Web</h2>
             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              Drag to rotate 360° or hover any subject to inspect your scores.
+              Drag to rotate 360° or tap any subject to inspect your scores.
             </p>
           </div>
           {practicedMap.size > 0 && (
@@ -141,7 +143,7 @@ export default function StudentDashboard() {
           </p>
         </div>
         <span className="shrink-0 text-sm font-semibold" style={{ color: 'var(--accent)' }}>
-          Open →
+          Open
         </span>
       </Link>
     </div>

@@ -1,6 +1,36 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { CalmLoader, DifficultyBadge, Expander, cleanTestTitle } from '../components/UiPrimitives.jsx';
+import {
+  CalmLoader,
+  DifficultyBadge,
+  MobileFadeStack,
+  SelectField,
+  SubjectSubtopicPicker,
+  cleanTestTitle,
+} from '../components/UiPrimitives.jsx';
+
+const DIFFICULTY_OPTIONS = [
+  { value: 'easy', label: 'Easy' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'hard', label: 'Hard' },
+];
+
+const QUESTION_COUNT_OPTIONS = [
+  { value: 5, label: '5 Questions' },
+  { value: 8, label: '8 Questions' },
+  { value: 10, label: '10 Questions' },
+  { value: 15, label: '15 Questions' },
+  { value: 20, label: '20 Questions' },
+];
+
+const DURATION_OPTIONS = [
+  { value: 5, label: '5 min' },
+  { value: 10, label: '10 min' },
+  { value: 15, label: '15 min' },
+  { value: 20, label: '20 min' },
+  { value: 30, label: '30 min' },
+  { value: 45, label: '45 min' },
+];
 
 function TestCard({ test, idx, busyId, onAction, animateEntrance = true }) {
   const status = test.myAttempt?.status;
@@ -21,7 +51,7 @@ function TestCard({ test, idx, busyId, onAction, animateEntrance = true }) {
       <div>
         <div className="flex items-center justify-between gap-2">
           <span
-            className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+            className="truncate rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
             style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
           >
             {test.topicLabel}
@@ -32,8 +62,11 @@ function TestCard({ test, idx, busyId, onAction, animateEntrance = true }) {
         <h3 className="mt-3 font-serif-display text-lg font-semibold text-[var(--text-primary)]">
           {cleanTestTitle(test.title)}
         </h3>
-        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-          {test.description || `Timed ${test.topicLabel} practice assessment.`}
+        {test.subtopicLabel && (
+          <p className="mt-0.5 text-xs font-medium text-[var(--text-secondary)]">{test.subtopicLabel}</p>
+        )}
+        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--text-muted)]">
+          {test.description || `Timed ${test.subtopicLabel || test.topicLabel} practice assessment.`}
         </p>
 
         <div className="mt-4 flex flex-wrap gap-2 text-xs text-[var(--text-secondary)]">
@@ -63,115 +96,45 @@ function TestCard({ test, idx, busyId, onAction, animateEntrance = true }) {
   );
 }
 
-// Mobile sticky card deck: each card glides on top as the previous card gently scales and vanishes.
-function MobileStackedTests({ tests, busyId, onAction }) {
-  const slotRefs = useRef([]);
-  const cardRefs = useRef([]);
-
-  useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || tests.length <= 1) return;
-
-    let rafId = 0;
-
-    const updateStack = () => {
-      rafId = 0;
-      const lastIndex = tests.length - 1;
-      for (let i = 0; i < tests.length; i += 1) {
-        const cardEl = cardRefs.current[i];
-        const slotEl = slotRefs.current[i];
-        if (!cardEl || !slotEl) continue;
-
-        if (i === lastIndex) {
-          cardEl.style.opacity = '1';
-          cardEl.style.transform = 'translate3d(0, 0, 0) scale(1)';
-          cardEl.style.pointerEvents = 'auto';
-          continue;
-        }
-
-        const nextSlot = slotRefs.current[i + 1];
-        if (!nextSlot) continue;
-
-        const slotRect = slotEl.getBoundingClientRect();
-        const nextRect = nextSlot.getBoundingClientRect();
-        const overlap = slotRect.bottom - nextRect.top;
-
-        if (overlap <= 0) {
-          cardEl.style.opacity = '1';
-          cardEl.style.transform = 'translate3d(0, 0, 0) scale(1)';
-          cardEl.style.pointerEvents = 'auto';
-        } else {
-          const span = Math.max(slotRect.height * 0.85, 1);
-          const progress = Math.min(Math.max(overlap / span, 0), 1);
-          const scale = (1 - progress * 0.065).toFixed(4);
-          const shiftY = (-(progress * 10)).toFixed(1);
-          const opacity = Math.max(0, 1 - progress * 1.1).toFixed(3);
-
-          cardEl.style.opacity = opacity;
-          cardEl.style.transform = `translate3d(0, ${shiftY}px, 0) scale(${scale})`;
-          cardEl.style.pointerEvents = progress > 0.6 ? 'none' : 'auto';
-        }
-      }
-    };
-
-    const scheduleUpdate = () => {
-      if (!rafId) rafId = requestAnimationFrame(updateStack);
-    };
-
-    updateStack();
-    window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    window.addEventListener('resize', scheduleUpdate, { passive: true });
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      window.removeEventListener('scroll', scheduleUpdate);
-      window.removeEventListener('resize', scheduleUpdate);
-    };
-  }, [tests]);
-
-  return (
-    <div className="space-y-6 pb-4 md:hidden">
-      {tests.map((test, idx) => (
-        <div
-          key={test._id}
-          ref={(el) => {
-            slotRefs.current[idx] = el;
-          }}
-          style={{ top: '4.75rem', zIndex: idx + 1 }}
-          className="sticky"
-        >
-          <div
-            ref={(el) => {
-              cardRefs.current[idx] = el;
-            }}
-            className="stack-deck-card"
-          >
-            <TestCard test={test} idx={idx} busyId={busyId} onAction={onAction} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// Unified Practice & Scheduled Tests page with mobile scroll-stacked cards and md+ grid.
+// Unified Practice & Scheduled Tests page with direct Core Subject + Subtopic selector and mobile stacked cards.
 export default function StudentSectionPage() {
-  const { topics, tests, loading, error, busyId, handleTestAction, requestCustomExam } = useOutletContext();
-  const [selectedTopic, setSelectedTopic] = useState('all');
+  const { topics, tests, loading, error, setError, busyId, handleTestAction, requestCustomExam } = useOutletContext();
+  const [searchQuery, setSearchQuery] = useState('');
   const [form, setForm] = useState({
     topicLabel: '',
+    subtopicLabel: '',
     difficulty: 'medium',
     questionCount: 5,
     durationMinutes: 10,
   });
 
+  const queryTokens = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const filteredTests = tests.filter((t) => {
-    if (selectedTopic !== 'all' && t.topicKey !== selectedTopic) return false;
-    return true;
+    if (queryTokens.length === 0) return true;
+    const subjectAcronym = (t.topicLabel || '')
+      .split(/[\s&,/()-]+/)
+      .filter((w) => w && !['and', 'of', 'the', 'in', 'for'].includes(w.toLowerCase()))
+      .map((w) => w[0].toLowerCase())
+      .join('');
+    const haystack = [
+      t.topicLabel || '',
+      subjectAcronym,
+      t.subtopicLabel || '',
+      t.difficulty || '',
+      cleanTestTitle(t.title) || '',
+    ]
+      .join(' ')
+      .toLowerCase();
+    return queryTokens.every((token) => haystack.includes(token));
   });
 
   function handleCustomSubmit(e) {
     e.preventDefault();
-    if (!form.topicLabel.trim()) return;
+    if (!form.topicLabel || !form.subtopicLabel) {
+      setError?.('Please select both a Core Subject and a Subtopic from the suggested list.');
+      return;
+    }
+    setError?.('');
     requestCustomExam(form);
   }
 
@@ -191,7 +154,7 @@ export default function StudentSectionPage() {
           Practice & Scheduled Tests
         </h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Pick any subject, difficulty, and question count—or start a scheduled assessment below.
+          Type to find a core subject and subtopic from the catalog, pick your difficulty, and start right away.
         </p>
       </div>
 
@@ -204,122 +167,125 @@ export default function StudentSectionPage() {
         </div>
       )}
 
-      <Expander
-        title="Create a Custom Practice Test"
-        subtitle="Enter any subject and pick your difficulty, question count, and time limit."
-      >
-        <form onSubmit={handleCustomSubmit} className="grid gap-3 sm:grid-cols-12">
-          <div className="sm:col-span-5">
-            <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Subject</label>
-            <input
-              type="text"
-              required
-              list="unified-subject-suggestions"
-              value={form.topicLabel}
-              onChange={(e) => setForm({ ...form, topicLabel: e.target.value })}
-              placeholder="e.g. Operating Systems, Logical Reasoning..."
-              className="input-classic"
-            />
-            <datalist id="unified-subject-suggestions">
-              {topics.map((t) => (
-                <option key={t._id} value={t.name} />
-              ))}
-            </datalist>
-          </div>
+      {/* Direct open custom practice card (no expander wrapper) */}
+      <section style={{ '--i': 1 }} className="surface-card animate-enter rounded-2xl p-5 sm:p-6">
+        <div className="mb-4">
+          <h2 className="font-serif-display text-lg font-semibold text-[var(--text-primary)]">
+            Create a Custom Practice Test
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+            Search any Core Subject and select a matching Subtopic to generate targeted questions.
+          </p>
+        </div>
 
-          <div className="sm:col-span-2">
+        <form onSubmit={handleCustomSubmit} className="grid grid-cols-12 gap-3.5">
+          <SubjectSubtopicPicker
+            topics={topics}
+            topicLabel={form.topicLabel}
+            subtopicLabel={form.subtopicLabel}
+            onChangeTopic={(val) => setForm((prev) => ({ ...prev, topicLabel: val }))}
+            onChangeSubtopic={(val) => setForm((prev) => ({ ...prev, subtopicLabel: val }))}
+            strict
+            subjectSpanClass="col-span-12 sm:col-span-6"
+            subtopicSpanClass="col-span-12 sm:col-span-6"
+          />
+
+          <div className="col-span-12 sm:col-span-4">
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Difficulty</label>
-            <select
+            <SelectField
               value={form.difficulty}
-              onChange={(e) => setForm({ ...form, difficulty: e.target.value })}
-              className="input-classic"
-            >
-              <option value="easy">Easy</option>
-              <option value="medium">Medium</option>
-              <option value="hard">Hard</option>
-            </select>
+              onChange={(val) => setForm({ ...form, difficulty: val })}
+              options={DIFFICULTY_OPTIONS}
+            />
           </div>
 
-          <div className="sm:col-span-2">
+          <div className="col-span-6 sm:col-span-3">
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Questions</label>
-            <select
+            <SelectField
               value={form.questionCount}
-              onChange={(e) => setForm({ ...form, questionCount: Number(e.target.value) })}
-              className="input-classic"
-            >
-              <option value={5}>5 Questions</option>
-              <option value={8}>8 Questions</option>
-              <option value={10}>10 Questions</option>
-              <option value={15}>15 Questions</option>
-              <option value={20}>20 Questions</option>
-            </select>
+              onChange={(val) => setForm({ ...form, questionCount: Number(val) })}
+              options={QUESTION_COUNT_OPTIONS}
+            />
           </div>
 
-          <div className="sm:col-span-3 lg:col-span-1">
-            <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Time</label>
-            <select
+          <div className="col-span-6 sm:col-span-3">
+            <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Time Limit</label>
+            <SelectField
               value={form.durationMinutes}
-              onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })}
-              className="input-classic"
-            >
-              <option value={5}>5 min</option>
-              <option value={10}>10 min</option>
-              <option value={15}>15 min</option>
-              <option value={20}>20 min</option>
-              <option value={30}>30 min</option>
-              <option value={45}>45 min</option>
-            </select>
+              onChange={(val) => setForm({ ...form, durationMinutes: Number(val) })}
+              options={DURATION_OPTIONS}
+            />
           </div>
 
-          <div className="flex items-end sm:col-span-12 lg:col-span-2">
-            <button type="submit" disabled={busyId === 'custom-launch'} className="btn-primary w-full">
+          <div className="col-span-12 flex items-end sm:col-span-2">
+            <button
+              type="submit"
+              disabled={busyId === 'custom-launch' || !form.topicLabel || !form.subtopicLabel}
+              className="btn-primary w-full"
+            >
               {busyId === 'custom-launch' ? 'Starting...' : 'Start Test'}
             </button>
           </div>
         </form>
-      </Expander>
+      </section>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setSelectedTopic('all')}
-          className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition"
-          style={
-            selectedTopic === 'all'
-              ? { backgroundColor: 'var(--text-primary)', color: 'var(--bg-canvas)', borderColor: 'var(--text-primary)' }
-              : { backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)', borderColor: 'var(--border-hairline)' }
-          }
-        >
-          All Subjects
-        </button>
-        {topics.map((topic) => (
-          <button
-            key={topic._id}
-            type="button"
-            onClick={() => {
-              setSelectedTopic(topic.slug);
-              setForm((prev) => ({ ...prev, topicLabel: topic.name }));
-            }}
-            className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition"
-            style={
-              selectedTopic === topic.slug
-                ? { backgroundColor: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'var(--accent)' }
-                : { backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)', borderColor: 'var(--border-hairline)' }
-            }
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 sm:max-w-md">
+          <svg
+            fill="none"
+            viewBox="0 0 24 24"
+            strokeWidth={1.75}
+            stroke="currentColor"
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
           >
-            {topic.name}
-          </button>
-        ))}
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"
+            />
+          </svg>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by core subject, subtopic, or difficulty..."
+            aria-label="Filter scheduled tests by core subject, subtopic, or difficulty"
+            className={`input-classic !pl-10 ${searchQuery ? '!pr-9' : ''}`}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear filter"
+              className="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-xs text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              ×
+            </button>
+          )}
+        </div>
+
+        <p className="font-mono-timer text-xs text-[var(--text-muted)]">
+          {searchQuery.trim() ? `${filteredTests.length} of ${tests.length} tests` : `${tests.length} scheduled tests`}
+        </p>
       </div>
 
       {/* Scheduled tests: smooth sticky vanishing card stack on mobile, multi-column grid on md+ */}
       {filteredTests.length === 0 ? (
         <div className="surface-card animate-enter rounded-2xl p-10 text-center text-sm text-[var(--text-secondary)]">
-          No scheduled tests match this subject yet. Use "Create a Custom Practice Test" above to begin right away.
+          {searchQuery.trim()
+            ? `No scheduled tests match "${searchQuery.trim()}". Try another subject, subtopic, or difficulty.`
+            : 'No scheduled tests available yet. Select a Core Subject and Subtopic above to begin right away.'}
         </div>
       ) : (
-        <div key={selectedTopic}>
-          <MobileStackedTests tests={filteredTests} busyId={busyId} onAction={handleTestAction} />
+        <div>
+          <MobileFadeStack
+            items={filteredTests}
+            keyExtractor={(test) => test._id}
+            renderItem={(test, idx) => (
+              <TestCard test={test} idx={idx} busyId={busyId} onAction={handleTestAction} />
+            )}
+          />
           <div className="hidden md:grid md:grid-cols-2 md:gap-4 lg:grid-cols-3">
             {filteredTests.map((test, idx) => (
               <TestCard key={test._id} test={test} idx={idx} busyId={busyId} onAction={handleTestAction} />

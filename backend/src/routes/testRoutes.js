@@ -6,8 +6,10 @@ import {
   deleteTest,
   deleteTopic,
   getDailyThought,
+  listStudentNotifications,
   listTests,
   listTopics,
+  markNotificationsRead,
   togglePublishTest,
 } from '../controllers/testController.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
@@ -17,6 +19,8 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/thought-of-the-day', getDailyThought);
+router.get('/notifications', listStudentNotifications);
+router.patch('/notifications/read', markNotificationsRead);
 router.get('/topics', listTopics);
 router.post('/topics', requireRole('admin'), createTopic);
 router.delete('/topics/:id', requireRole('admin'), deleteTopic);

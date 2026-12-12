@@ -1,8 +1,9 @@
 const DEFAULT_AI_SERVICE_URL = 'http://127.0.0.1:8000';
 
-// Calls the pure-Python FastAPI + LangChain microservice to generate topic MCQs.
+// Calls the pure-Python FastAPI + LangChain microservice to generate subject+subtopic MCQs.
 export async function generateQuestions({
   topicLabel,
+  subtopicLabel = '',
   difficulty = 'medium',
   count = 5,
   excludeQuestions = [],
@@ -18,6 +19,7 @@ export async function generateQuestions({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         topicLabel,
+        subtopicLabel,
         difficulty,
         count,
         excludeQuestions,

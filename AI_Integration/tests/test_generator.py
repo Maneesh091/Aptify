@@ -52,29 +52,29 @@ def test_pydantic_schema_rejects_invalid_options_and_index():
 
 def test_two_stage_prompts_format_subject_subtopics_and_difficulty():
     plan_msgs = PLAN_PROMPT.format_messages(
-        topic_label="Operating Systems",
+        scope_focus="Operating Systems — Deadlocks & Banker's Algorithm",
         difficulty="hard",
         count=3,
         variation_seed="seed1111",
         avoid_block="- What is thrashing?",
     )
     plan_text = "\n".join(m.content for m in plan_msgs)
-    assert "Operating Systems" in plan_text
+    assert "Operating Systems — Deadlocks" in plan_text
     assert "What is thrashing?" in plan_text
 
     author_msgs = AUTHOR_PROMPT.format_messages(
-        topic_label="Operating Systems",
+        scope_focus="Operating Systems — Deadlocks & Banker's Algorithm",
         difficulty="hard",
         difficulty_guide=DIFFICULTY_GUIDES["hard"],
         count=2,
-        subtopics_block="1. Deadlocks\n2. Virtual Memory",
+        subtopics_block="1. Coffman Conditions\n2. Safe Sequence Detection",
         variation_seed="abcd1234",
         avoid_block="- What is thrashing?",
     )
     author_text = "\n".join(m.content for m in author_msgs)
     assert DIFFICULTY_GUIDES["hard"] in author_text
-    assert "Deadlocks" in author_text
-    assert "Virtual Memory" in author_text
+    assert "Deadlocks & Banker's Algorithm" in author_text
+    assert "Coffman Conditions" in author_text
     assert "What is thrashing?" in author_text
 
 
@@ -107,7 +107,8 @@ def test_agenerate_questions_runs_two_stage_pipeline_and_deduplicates():
 
     result = asyncio.run(
         agenerate_questions(
-            topic_label="Quantitative Analysis",
+            topic_label="Quantitative Aptitude",
+            subtopic_label="Percentages & Profit and Loss",
             difficulty="medium",
             count=3,
             exclude_questions=["Existing Question?"],
@@ -120,6 +121,7 @@ def test_agenerate_questions_runs_two_stage_pipeline_and_deduplicates():
     assert MAX_RETRIES == 1
     assert len(plan_calls) == 2
     assert len(author_calls) == 2
+    assert "Percentages & Profit and Loss" in plan_calls[0]["scope_focus"]
     assert "Percentages" in author_calls[0]["subtopics_block"]
     assert [q["questionText"] for q in result["questions"]] == ["Unique Q1?", "Unique Q2?", "Unique Q3?"]
     assert "Unique Q1?" in author_calls[1]["avoid_block"]
@@ -127,7 +129,8 @@ def test_agenerate_questions_runs_two_stage_pipeline_and_deduplicates():
 
 def test_fastapi_health_and_generate_endpoints(monkeypatch):
     async def mock_agenerate(**kwargs):
-        return {"questions": [_mcq(f"{kwargs['topic_label']} ({kwargs['difficulty']})")], "model": DEFAULT_GROQ_MODEL}
+        label = f"{kwargs['topic_label']} - {kwargs.get('subtopic_label', '')} ({kwargs['difficulty']})"
+        return {"questions": [_mcq(label)], "model": DEFAULT_GROQ_MODEL}
 
     monkeypatch.setattr("AI_Integration.app.agenerate_questions", mock_agenerate)
     client = TestClient(app)
@@ -140,6 +143,7 @@ def test_fastapi_health_and_generate_endpoints(monkeypatch):
         "/generate",
         json={
             "topicLabel": "Computer Networks",
+            "subtopicLabel": "TCP Flow Control & Congestion Control",
             "difficulty": "hard",
             "count": 1,
             "excludeQuestions": ["Old Q?"],
@@ -147,7 +151,7 @@ def test_fastapi_health_and_generate_endpoints(monkeypatch):
     )
     assert gen_res.status_code == 200
     body = gen_res.json()
-    assert body["questions"][0]["questionText"] == "Computer Networks (hard)"
+    assert "TCP Flow Control" in body["questions"][0]["questionText"]
 
 
 def test_build_chain_uses_gpt_oss_20b_as_fallback_model(monkeypatch):
@@ -173,7 +177,7 @@ def test_build_chain_uses_gpt_oss_20b_as_fallback_model(monkeypatch):
 
     chain = build_chain("openai/gpt-oss-120b", 1500, "test-key")
     result = chain.invoke({
-        "topic_label": "Quantitative Analysis",
+        "scope_focus": "Quantitative Aptitude — Percentages & Profit and Loss",
         "difficulty": "medium",
         "difficulty_guide": DIFFICULTY_GUIDES["medium"],
         "count": 1,

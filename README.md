@@ -10,25 +10,26 @@ Modular MERN assessment platform featuring a **unified subject practice & schedu
 flowchart LR
     U["Student / Admin"] --> FE["Frontend (React + Tailwind CSS)"]
     FE -->|"REST API + JWT Cookie"| BE["Backend (Node.js + Express)"]
-    BE -->|"Users, Tests, Attempts & DailyThought"| DB[("MongoDB")]
-    BE -->|"1. Check QuestionCache (topicKey + difficulty)"| DB
-    BE -->|"2. Cache Miss + excludeQuestions (HTTP)"| AI["AI_Integration (Python + FastAPI + LangChain)"]
+    BE -->|"Users, Catalog, Tests, Attempts & Notifications"| DB[("MongoDB")]
+    BE -->|"1. Check QuestionCache (topicKey + subtopicKey + difficulty)"| DB
+    BE -->|"2. Cache Miss + subtopicLabel + excludeQuestions (HTTP)"| AI["AI_Integration (Python + FastAPI + LangChain)"]
     AI -->|"Two-Stage: SubtopicPlan → QuestionBatch<br/>Primary: openai/gpt-oss-120b · Fallback: openai/gpt-oss-20b"| Groq["Groq LLM API"]
     AI -->|"3. Cache Unique MCQs"| DB
 ```
 
 ## Key Features
 
-- **Unified Subject Flow**: Students pick any subject, difficulty (**Easy** green / **Medium** yellow / **Hard** red), question count, and preset time limit in one unified `/dashboard/practice` workspace, with legacy `/dashboard/general` and `/dashboard/course` routes redirecting smoothly.
-- **Two-Stage LangChain AI Microservice**: Plans distinct non-overlapping subtopics (`SubtopicPlan`) before authoring schema-validated MCQs (`QuestionBatch`) tailored to the requested subject and difficulty (`easy` / `medium` / `hard`), with `openai/gpt-oss-20b` fallback and shared rate limiting.
-- **Responsive Editorial UI + Smooth Transitions**: Warm Light (parchment) and Warm Dark (charcoal) themes with circular View Transitions radial reveal, animated 3-line navigation toggle, collapsible floating sidebar (`Ctrl/Cmd + B`), click-to-top Aptify emblem/brand, mobile sticky scroll-stacked scheduled test cards, and minimalist confirmation modals.
-- **Verified Onboarding & Analytics**: 6-digit email OTP verification for new accounts, 360° orbitable **3D Topic Mastery Web**, zero-LLM daily **Thought of the Day**, and report cards with score-tier rings and segmented **Score Breakdown** bars.
-- **Focused Timed Exam Runner**: Countdown auto-submit, **Mark for Review** (`M`), **Clear Choice**, **Option Elimination** (`×` / right-click), `A-`/`A+` text scaling, collapsible mobile Question Navigator, and instant answer reviews.
+- **Curated Subject & Subtopic Flow**: Includes **60 Core Subjects and 579 Subtopics** ([subjectCatalog.js](backend/src/data/subjectCatalog.js)) with live inline type-to-filter selection, **Easy** (green) / **Medium** (yellow) / **Hard** (red) badges, single-bar scheduled test search (by subject, subtopic, or difficulty), and preset time limits inside `/dashboard/practice`.
+- **Two-Stage LangChain AI Microservice**: Scopes `SubtopicPlan` and `QuestionBatch` to the selected `topicLabel` and `subtopicLabel`, isolates code/tables into formatted code blocks, prevents cross-difficulty question duplication via unique `(topicKey, subtopicKey, questionKey)` caching, and falls back smoothly to `openai/gpt-oss-20b`.
+- **Real-Time Student Notifications**: Top-right sticky notification bar checks for admin-published tests (`/api/notifications`), rings and glows warmly until opened or marked read, centers cleanly as a mobile sheet on phones, and closes automatically on outside tap or page scroll.
+- **Responsive Editorial UI + Smooth Transitions**: Warm Light (parchment) and Warm Dark (charcoal) themes with View Transitions circular reveal, custom themed `<SelectField>` dropdowns & `<Expander>` panels, collapsible floating sidebar (`Ctrl/Cmd + B`), click-to-top Aptify emblem, mobile sticky scroll-stacked cards (`MobileFadeStack`), and minimal landing page loop + carousel.
+- **Verified Onboarding, Profile Photos & Analytics**: 6-digit email OTP verification, profile avatar uploads (`PATCH/DELETE /api/auth/avatar`), 360° orbitable & tap-interactive **3D Topic Mastery Web**, zero-LLM daily **Thought of the Day**, and segmented **Score Breakdown** reports.
+- **Focused Timed Exam Runner & Admin Folder Library**: Formatted monospace code boxes (`QuestionStem`), **Mark for Review** (`M`), **Clear Choice**, **Option Elimination**, `A-`/`A+` text scaling, collapsible mobile Question Navigator, and a centered translucent Folder Window viewer in Admin Question Library with per-question removal.
 
 ## Folder Structure
 
 - `AI_Integration/` — Pure Python FastAPI + LangChain (`langchain-groq`) two-stage microservice with Pydantic validation and anti-repeat filtering. See [AI_documentation.md](./AI_documentation.md).
-- `backend/` — Express.js + Mongoose API, JWT cookie auth, 6-digit SMTP email OTP verification, cache-first question service, curated daily thought service, and grading engine.
+- `backend/` — Express.js + Mongoose API (`60 subjects / 579 subtopics` catalog, JWT cookie auth, avatar uploads, email OTP verification, admin test notifications, unique question caching, and grading engine).
 - `frontend/` — React 19 + Vite + Tailwind CSS v4 client.
 
 ## Quick Setup

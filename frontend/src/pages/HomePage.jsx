@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import AptifyLogo from '../components/AptifyLogo.jsx';
@@ -36,11 +36,81 @@ const SUBJECTS = [
 ];
 
 const PREVIEW_SUBJECTS = [
-  { label: 'Quantitative Aptitude', tone: '#38BDF8', icon: 'M4 6h16M4 12h16M4 18h10' },
-  { label: 'Logical Reasoning', tone: '#C084FC', icon: 'M9.5 4a4.5 4.5 0 0 0-3.2 7.7L12 18l5.7-6.3A4.5 4.5 0 0 0 14.5 4c-1 0-1.9.4-2.5 1A3.6 3.6 0 0 0 9.5 4Z' },
-  { label: 'General Awareness', tone: '#34D399', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0c2.4 2.4 3.5 5.6 3.5 9s-1.1 6.6-3.5 9m0-18C9.6 5.4 8.5 8.6 8.5 12s1.1 6.6 3.5 9M3.5 12h17' },
-  { label: 'Computer Knowledge', tone: '#60A5FA', icon: 'M4 5h16v10H4V5Zm-1 13h18' },
+  {
+    label: 'Quantitative Aptitude',
+    subtopic: 'Percentages & Profit and Loss',
+    accuracy: 78,
+    streak: 82,
+    tone: '#38BDF8',
+    icon: 'M4 6h16M4 12h16M4 18h10',
+  },
+  {
+    label: 'Logical Reasoning',
+    subtopic: 'Syllogisms & Venn Diagrams',
+    accuracy: 86,
+    streak: 89,
+    tone: '#C084FC',
+    icon: 'M9.5 4a4.5 4.5 0 0 0-3.2 7.7L12 18l5.7-6.3A4.5 4.5 0 0 0 14.5 4c-1 0-1.9.4-2.5 1A3.6 3.6 0 0 0 9.5 4Z',
+  },
+  {
+    label: 'Operating Systems',
+    subtopic: "Deadlocks & Banker's Algorithm",
+    accuracy: 74,
+    streak: 79,
+    tone: '#34D399',
+    icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0c2.4 2.4 3.5 5.6 3.5 9s-1.1 6.6-3.5 9m0-18C9.6 5.4 8.5 8.6 8.5 12s1.1 6.6 3.5 9M3.5 12h17',
+  },
+  {
+    label: 'Python Programming',
+    subtopic: 'Functions, Closures & Decorators',
+    accuracy: 91,
+    streak: 94,
+    tone: '#60A5FA',
+    icon: 'M4 5h16v10H4V5Zm-1 13h18',
+  },
 ];
+
+// Smoothly interpolates numeric metrics between consecutive values without snapping to zero.
+function SmoothNumber({ value, prefix = '', suffix = '' }) {
+  const [display, setDisplay] = useState(value);
+  const currentRef = useRef(value);
+
+  useEffect(() => {
+    const startVal = currentRef.current;
+    const endVal = value;
+    if (startVal === endVal) return undefined;
+
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      currentRef.current = endVal;
+      setDisplay(endVal);
+      return undefined;
+    }
+
+    let rafId = 0;
+    const start = performance.now();
+    const duration = 520;
+
+    const tick = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = Math.round(startVal + (endVal - startVal) * eased);
+      currentRef.current = next;
+      setDisplay(next);
+      if (progress < 1) rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [value]);
+
+  return (
+    <span>
+      {prefix}
+      {display}
+      {suffix}
+    </span>
+  );
+}
 
 const HIGHLIGHTS = [
   { title: 'One Unified Flow', desc: 'Pick any subject, difficulty, and question count without switching menus.' },
@@ -80,14 +150,32 @@ const REVIEWS = [
   },
 ];
 
-// Landing homepage matching the dark obsidian & warm coral theme with clear onboarding.
+// Landing homepage with layout-locked looping subject preview, dynamic metrics, review carousel, and minimal footer.
 export default function HomePage() {
   const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [reviewPage, setReviewPage] = useState(0);
-  const visibleReviews = REVIEWS.slice(reviewPage * 2, reviewPage * 2 + 2);
+  const [reviewsPaused, setReviewsPaused] = useState(false);
+  const [activeSubjectIdx, setActiveSubjectIdx] = useState(0);
+  const reviewPages = [REVIEWS.slice(0, 2), REVIEWS.slice(2, 4)];
   const dashboardPath = user?.role === 'admin' ? '/admin' : '/dashboard';
-  const practicePath = user ? (user.role === 'admin' ? '/admin' : '/dashboard/practice') : '/auth?mode=register';
+  const activeSubject = PREVIEW_SUBJECTS[activeSubjectIdx];
+
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timer = setInterval(() => {
+      setActiveSubjectIdx((idx) => (idx + 1) % PREVIEW_SUBJECTS.length);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (reviewsPaused || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timer = setInterval(() => {
+      setReviewPage((p) => (p + 1) % reviewPages.length);
+    }, 5200);
+    return () => clearInterval(timer);
+  }, [reviewsPaused, reviewPages.length]);
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -129,7 +217,7 @@ export default function HomePage() {
             <div className="hidden items-center gap-2 sm:flex">
               {user ? (
                 <Link to={dashboardPath} className="btn-primary !h-9 !rounded-full !px-4 !text-xs">
-                  Go to Dashboard →
+                  Go to Dashboard
                 </Link>
               ) : (
                 <>
@@ -140,7 +228,7 @@ export default function HomePage() {
                     Login
                   </Link>
                   <Link to="/auth?mode=register" className="btn-primary !h-9 !rounded-full !px-4 !text-xs">
-                    Sign Up →
+                    Sign Up
                   </Link>
                 </>
               )}
@@ -193,7 +281,7 @@ export default function HomePage() {
                     onClick={() => setMenuOpen(false)}
                     className="btn-primary !h-9 w-full !rounded-full !text-xs"
                   >
-                    Go to Dashboard →
+                    Go to Dashboard
                   </Link>
                 ) : (
                   <>
@@ -209,7 +297,7 @@ export default function HomePage() {
                       onClick={() => setMenuOpen(false)}
                       className="btn-primary !h-9 flex-1 !rounded-full !text-xs"
                     >
-                      Sign Up →
+                      Sign Up
                     </Link>
                   </>
                 )}
@@ -331,9 +419,9 @@ export default function HomePage() {
             <div className="grid grid-cols-2 gap-3.5">
               <div className="surface-subtle flex items-center justify-between rounded-2xl p-4">
                 <div>
-                  <p className="text-[11px] font-medium text-[var(--text-secondary)]">Your Accuracy</p>
+                  <p className="text-[11px] font-medium text-[var(--text-secondary)]">Topic Accuracy</p>
                   <p className="mt-1 font-mono-timer text-2xl font-extrabold" style={{ color: 'var(--accent)' }}>
-                    +78%
+                    <SmoothNumber value={activeSubject.accuracy} prefix="+" suffix="%" />
                   </p>
                 </div>
                 <svg
@@ -350,9 +438,10 @@ export default function HomePage() {
 
               <div className="surface-subtle flex items-center justify-between rounded-2xl p-4">
                 <div>
-                  <p className="text-[11px] font-medium text-[var(--text-secondary)]">Practice Streak</p>
+                  <p className="text-[11px] font-medium text-[var(--text-secondary)]">Mastery Score</p>
                   <p className="mt-1 font-mono-timer text-2xl font-extrabold text-[var(--text-primary)]">
-                    82 <span className="text-sm font-semibold text-[var(--text-muted)]">/ 100</span>
+                    <SmoothNumber value={activeSubject.streak} />{' '}
+                    <span className="text-sm font-semibold text-[var(--text-muted)]">/ 100</span>
                   </p>
                 </div>
                 <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5" style={{ color: 'var(--accent)' }}>
@@ -362,44 +451,94 @@ export default function HomePage() {
             </div>
 
             <div className="mt-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <p className="text-xs font-bold text-[var(--text-primary)]">Continue Practice</p>
-                <Link
-                  to={practicePath}
-                  className="text-[11px] font-semibold transition hover:opacity-80"
-                  style={{ color: 'var(--accent)' }}
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[var(--text-primary)]">Pick Subject & Subtopic</p>
+                <span
+                  className="max-w-[165px] truncate rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition-colors duration-300"
+                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
                 >
-                  View All →
-                </Link>
+                  {activeSubject.label}
+                </span>
               </div>
 
-              <div className="space-y-2.5">
-                {PREVIEW_SUBJECTS.map((row) => (
-                  <div
-                    key={row.label}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-3 py-2.5"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="flex h-7 w-7 items-center justify-center rounded-lg"
-                        style={{ backgroundColor: `${row.tone}1A`, color: row.tone }}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} className="h-4 w-4">
-                          <path strokeLinecap="round" strokeLinejoin="round" d={row.icon} />
-                        </svg>
-                      </span>
-                      <span className="text-xs font-medium text-[var(--text-primary)]">{row.label}</span>
-                    </div>
-
-                    <Link
-                      to={practicePath}
-                      className="rounded-full px-3 py-1 text-[10px] font-semibold transition hover:opacity-85"
-                      style={{ backgroundColor: 'var(--success-soft)', color: 'var(--success)' }}
+              <div className="relative space-y-2.5">
+                {PREVIEW_SUBJECTS.map((row, idx) => {
+                  const isSelected = idx === activeSubjectIdx;
+                  return (
+                    <div
+                      key={row.label}
+                      className={`relative flex h-[58px] items-center justify-between gap-3 rounded-xl border px-3 transition-colors duration-300 ${
+                        isSelected ? 'bg-[var(--bg-surface)]' : 'bg-[var(--bg-surface)]/55 opacity-75'
+                      }`}
+                      style={{
+                        borderColor: isSelected ? 'var(--accent)' : 'var(--border-hairline)',
+                        boxShadow: isSelected ? '0 8px 22px -12px var(--accent)' : 'none',
+                      }}
                     >
-                      Practice
-                    </Link>
-                  </div>
-                ))}
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform duration-300"
+                          style={{
+                            backgroundColor: `${row.tone}1A`,
+                            color: row.tone,
+                            transform: isSelected ? 'scale(1.06)' : 'scale(1)',
+                          }}
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} className="h-4 w-4">
+                            <path strokeLinecap="round" strokeLinejoin="round" d={row.icon} />
+                          </svg>
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-[var(--text-primary)]">{row.label}</p>
+                          <p
+                            className={`h-4 truncate text-[10px] leading-4 transition-opacity duration-300 ${
+                              isSelected ? 'opacity-100' : 'opacity-45'
+                            }`}
+                            style={{ color: isSelected ? 'var(--accent)' : 'var(--text-muted)' }}
+                          >
+                            {row.subtopic}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        {isSelected && (
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            aria-hidden="true"
+                            className="animate-question h-4 w-4"
+                            style={{ color: 'var(--accent)' }}
+                          >
+                            <path d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.86-4.86a.5.5 0 0 1 .35-.15h6.87a.5.5 0 0 0 .35-.85L6.35 2.85a.5.5 0 0 0-.85.36Z" />
+                          </svg>
+                        )}
+                        <span
+                          className="flex h-5 w-5 items-center justify-center rounded-full border transition-all duration-300"
+                          style={
+                            isSelected
+                              ? {
+                                  borderColor: 'var(--accent)',
+                                  backgroundColor: 'var(--accent)',
+                                  color: 'var(--accent-ink)',
+                                }
+                              : { borderColor: 'var(--border-strong)', backgroundColor: 'transparent' }
+                          }
+                        >
+                          {isSelected && (
+                            <svg viewBox="0 0 20 20" fill="currentColor" className="h-3 w-3">
+                              <path
+                                fillRule="evenodd"
+                                d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
+                                clipRule="evenodd"
+                              />
+                            </svg>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -431,27 +570,17 @@ export default function HomePage() {
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {SUBJECTS.map((subject, idx) => (
               <Reveal key={subject.title} delay={idx * 70}>
-                <div className="surface-card surface-interactive flex h-full flex-col justify-between rounded-2xl p-5">
-                  <div>
-                    <div
-                      className="flex h-10 w-10 items-center justify-center rounded-xl"
-                      style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-                    >
-                      <svg fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-5 w-5">
-                        {subject.icon}
-                      </svg>
-                    </div>
-                    <h3 className="mt-4 text-base font-bold text-[var(--text-primary)]">{subject.title}</h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">{subject.desc}</p>
-                  </div>
-
-                  <Link
-                    to={practicePath}
-                    className="mt-5 inline-flex items-center text-xs font-semibold transition hover:translate-x-0.5"
-                    style={{ color: 'var(--accent)' }}
+                <div className="surface-card surface-interactive flex h-full flex-col rounded-2xl p-5">
+                  <div
+                    className="flex h-10 w-10 items-center justify-center rounded-xl"
+                    style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
                   >
-                    Practice →
-                  </Link>
+                    <svg fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" className="h-5 w-5">
+                      {subject.icon}
+                    </svg>
+                  </div>
+                  <h3 className="mt-4 text-base font-bold text-[var(--text-primary)]">{subject.title}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">{subject.desc}</p>
                 </div>
               </Reveal>
             ))}
@@ -493,8 +622,13 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Student Reviews Section */}
-        <section id="reviews" className="mt-16 border-t border-[var(--border-hairline)] pt-14">
+        {/* Student Reviews Carousel */}
+        <section
+          id="reviews"
+          onMouseEnter={() => setReviewsPaused(true)}
+          onMouseLeave={() => setReviewsPaused(false)}
+          className="mt-16 border-t border-[var(--border-hairline)] pt-14"
+        >
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <Reveal className="lg:col-span-4">
               <span
@@ -514,60 +648,92 @@ export default function HomePage() {
                 Hear from students using Aptify to sharpen aptitude and ace course assessments.
               </p>
 
-              <div className="mt-5 flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-label="Previous reviews"
-                  onClick={() => setReviewPage((p) => (p === 0 ? 1 : 0))}
-                  className="btn-secondary !h-9 !w-9 !rounded-full !p-0"
-                >
-                  ‹
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next reviews"
-                  onClick={() => setReviewPage((p) => (p === 1 ? 0 : 1))}
-                  className="btn-secondary !h-9 !w-9 !rounded-full !p-0"
-                >
-                  ›
-                </button>
+              <div className="mt-5 flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Previous reviews"
+                    onClick={() => setReviewPage((p) => (p === 0 ? reviewPages.length - 1 : p - 1))}
+                    className="btn-secondary !h-9 !w-9 !rounded-full !p-0"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next reviews"
+                    onClick={() => setReviewPage((p) => (p + 1) % reviewPages.length)}
+                    className="btn-secondary !h-9 !w-9 !rounded-full !p-0"
+                  >
+                    ›
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {reviewPages.map((_, dotIdx) => (
+                    <button
+                      key={dotIdx}
+                      type="button"
+                      aria-label={`Show review page ${dotIdx + 1}`}
+                      onClick={() => setReviewPage(dotIdx)}
+                      className="h-1.5 cursor-pointer rounded-full transition-all duration-300"
+                      style={{
+                        width: reviewPage === dotIdx ? '1.5rem' : '0.45rem',
+                        backgroundColor: reviewPage === dotIdx ? 'var(--accent)' : 'var(--border-strong)',
+                      }}
+                    />
+                  ))}
+                </div>
               </div>
             </Reveal>
 
-            <div key={reviewPage} className="animate-question grid gap-4 sm:grid-cols-2 lg:col-span-8">
-              {visibleReviews.map((review) => (
-                <div
-                  key={review.name}
-                  className="surface-card surface-interactive flex h-full flex-col justify-between rounded-2xl p-5 sm:p-6"
-                >
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                        style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+            <div className="overflow-hidden lg:col-span-8">
+              <div
+                className="flex transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ transform: `translate3d(-${reviewPage * 100}%, 0, 0)` }}
+              >
+                {reviewPages.map((group, groupIdx) => (
+                  <div
+                    key={groupIdx}
+                    className={`grid w-full shrink-0 gap-4 px-0.5 sm:grid-cols-2 transition-opacity duration-500 ${
+                      reviewPage === groupIdx ? 'opacity-100' : 'opacity-40'
+                    }`}
+                  >
+                    {group.map((review) => (
+                      <div
+                        key={review.name}
+                        className="surface-card surface-interactive relative flex h-full flex-col justify-between rounded-2xl p-5 sm:p-6"
                       >
-                        {review.initials}
-                      </span>
-                      <div>
-                        <p className="text-sm font-bold text-[var(--text-primary)]">{review.name}</p>
-                        <p className="text-[11px] text-[var(--text-secondary)]">{review.role}</p>
+                        <div>
+                          <div className="flex items-center gap-3">
+                            <span
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                            >
+                              {review.initials}
+                            </span>
+                            <div>
+                              <p className="text-sm font-bold text-[var(--text-primary)]">{review.name}</p>
+                              <p className="text-[11px] text-[var(--text-secondary)]">{review.role}</p>
+                            </div>
+                          </div>
+
+                          <p className="mt-4 text-xs leading-relaxed text-[var(--text-secondary)] sm:text-[13px]">
+                            "{review.quote}"
+                          </p>
+                        </div>
+
+                        <div className="mt-4 flex items-center gap-1" style={{ color: 'var(--warning)' }}>
+                          {Array.from({ length: 5 }).map((_, starIdx) => (
+                            <svg key={starIdx} viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
+                              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                            </svg>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-
-                    <p className="mt-4 text-xs leading-relaxed text-[var(--text-secondary)] sm:text-[13px]">
-                      "{review.quote}"
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex items-center gap-1" style={{ color: 'var(--warning)' }}>
-                    {Array.from({ length: 5 }).map((_, starIdx) => (
-                      <svg key={starIdx} viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
-                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                      </svg>
                     ))}
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -587,61 +753,14 @@ export default function HomePage() {
               to={user ? dashboardPath : '/auth?mode=register'}
               className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#12100F] px-6 text-xs font-bold text-white transition hover:scale-[1.02] sm:h-11 sm:text-sm"
             >
-              {user ? 'Go to Dashboard →' : 'Create Student Account →'}
+              {user ? 'Go to Dashboard' : 'Create Student Account'}
             </Link>
           </div>
         </Reveal>
       </section>
 
-      <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/45">
-        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-          <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-            <AptifyLogo size="sm" subtitle="Learn · Practice · Excel" />
-
-            <nav className="flex flex-wrap items-center gap-6 text-xs font-medium text-[var(--text-secondary)]">
-              <button type="button" onClick={scrollToPageTop} className="cursor-pointer transition hover:text-[var(--text-primary)]">
-                Home
-              </button>
-              <a href="#subjects" className="transition hover:text-[var(--text-primary)]">
-                Subjects
-              </a>
-              <a href="#features" className="transition hover:text-[var(--text-primary)]">
-                Features
-              </a>
-              <a href="#reviews" className="transition hover:text-[var(--text-primary)]">
-                Reviews
-              </a>
-              <Link to={practicePath} className="transition hover:text-[var(--text-primary)]">
-                Practice
-              </Link>
-            </nav>
-
-            <div className="flex items-center gap-2">
-              <a
-                href="https://github.com/Maneesh091/Aptify"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Aptify on GitHub"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
-                  <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.86.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.72 0 0 .84-.27 2.75 1.05A9.35 9.35 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.41.2 2.46.1 2.72.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.8-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.26 10.26 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z" />
-                </svg>
-              </a>
-              <Link
-                to={user ? dashboardPath : '/auth?mode=register'}
-                className="btn-secondary !h-9 !rounded-full !px-3.5 !text-xs"
-              >
-                {user ? 'Dashboard' : 'Get Started'}
-              </Link>
-            </div>
-          </div>
-
-          <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-5 text-[11px] text-[var(--text-muted)] sm:flex-row">
-            <p>© {new Date().getFullYear()} Aptify. All rights reserved.</p>
-            <p>Timed Aptitude & Course Assessments</p>
-          </div>
-        </div>
+      <footer className="border-t border-[var(--border-hairline)] py-6 text-center text-xs text-[var(--text-muted)]">
+        © {new Date().getFullYear()} Aptify
       </footer>
     </div>
   );

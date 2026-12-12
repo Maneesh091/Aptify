@@ -96,7 +96,11 @@ function SidebarContent({
       )}
 
       <div>
-        <div className="flex items-center justify-between gap-2 px-1.5 py-1.5">
+        <div
+          className={`flex items-center gap-2 px-1.5 py-1.5 ${
+            collapsed ? 'flex-col justify-center' : 'justify-between'
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
@@ -272,7 +276,13 @@ function SidebarContent({
 }
 
 // Floating classic sidebar with collapse persistence, Ctrl+B shortcut, and sign-out confirmation.
-export default function Sidebar({ items = [], activeId, widget = null, mobileOpen, setMobileOpen }) {
+export default function Sidebar({
+  items = [],
+  activeId,
+  widget = null,
+  mobileOpen,
+  setMobileOpen,
+}) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('aptify_sidebar_collapsed') === '1');
@@ -306,7 +316,7 @@ export default function Sidebar({ items = [], activeId, widget = null, mobileOpe
   return (
     <>
       <aside
-        className={`hidden shrink-0 p-3 pr-0 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:block ${
+        className={`relative z-30 hidden shrink-0 p-3 pr-0 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:block ${
           collapsed ? 'w-[88px]' : 'w-[268px]'
         }`}
       >

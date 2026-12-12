@@ -89,7 +89,7 @@ export default function AuthPage() {
       />
       <header className="relative mx-auto flex w-full max-w-5xl items-center justify-between">
         <Link to="/" className="btn-secondary !h-9 !rounded-full !px-3.5 !text-xs">
-          ← Home
+          Home
         </Link>
         <ThemeToggle />
       </header>
@@ -177,7 +177,7 @@ export default function AuthPage() {
                     }}
                     className="cursor-pointer font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
-                    ← Edit details
+                    Edit details
                   </button>
                   <button
                     type="button"

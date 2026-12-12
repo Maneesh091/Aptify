@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell.jsx';
-import { CalmLoader, CountUp, SlidingTabs, cleanTestTitle } from '../components/UiPrimitives.jsx';
+import { CalmLoader, CountUp, QuestionStem, SlidingTabs, cleanTestTitle } from '../components/UiPrimitives.jsx';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -116,6 +116,7 @@ export default function PerformancePage() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
               Test Results · {result.test?.topicLabel}
+              {result.test?.subtopicLabel ? ` · ${result.test.subtopicLabel}` : ''}
             </p>
             <h1 className="mt-1 font-serif-display text-3xl font-semibold text-[var(--text-primary)]">
               {cleanTestTitle(result.test?.title)}
@@ -123,7 +124,7 @@ export default function PerformancePage() {
           </div>
 
           <Link to={backPath} className="btn-secondary !h-9 !px-4 !text-xs">
-            ← {user?.role === 'admin' ? 'Back to Students' : 'Back to Overview'}
+            {user?.role === 'admin' ? 'Back to Students' : 'Back to Overview'}
           </Link>
         </div>
 
@@ -275,9 +276,18 @@ export default function PerformancePage() {
                   className="surface-card animate-enter rounded-2xl p-5 sm:p-6"
                 >
                   <div className="flex items-start justify-between gap-4">
-                    <h3 className="text-sm font-semibold leading-relaxed text-[var(--text-primary)] sm:text-base">
-                      {idx + 1}. {item.questionText}
-                    </h3>
+                    <div className="min-w-0 flex-1">
+                      <span className="font-mono-timer text-[11px] font-semibold text-[var(--text-secondary)]">
+                        Question {idx + 1}
+                      </span>
+                      <div className="mt-1">
+                        <QuestionStem
+                          text={item.questionText}
+                          textClassName="text-sm font-semibold leading-relaxed text-[var(--text-primary)] sm:text-base"
+                          compact
+                        />
+                      </div>
+                    </div>
                     <span
                       className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
                       style={{

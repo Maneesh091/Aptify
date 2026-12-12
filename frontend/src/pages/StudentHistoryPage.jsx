@@ -1,5 +1,5 @@
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { CalmLoader, cleanTestTitle } from '../components/UiPrimitives.jsx';
+import { CalmLoader, MobileFadeStack, cleanTestTitle } from '../components/UiPrimitives.jsx';
 
 // Dedicated responsive Exam History page (stacked cards on mobile, table on md+).
 export default function StudentHistoryPage() {
@@ -30,23 +30,24 @@ export default function StudentHistoryPage() {
         </div>
       ) : (
         <>
-          {/* Mobile stacked cards */}
-          <div className="flex flex-col gap-3 md:hidden">
-            {attempts.map((a, idx) => {
+          {/* Mobile sticky fade-stack cards */}
+          <MobileFadeStack
+            items={attempts}
+            keyExtractor={(a) => a._id}
+            renderItem={(a, idx) => {
               const isDone = a.status === 'submitted';
               const statusLabel = isDone ? 'Completed' : a.status === 'in_progress' ? 'In Progress' : 'Ready to Start';
               return (
-                <div
-                  key={a._id}
-                  style={{ '--i': idx }}
-                  className="surface-card animate-enter rounded-2xl p-4"
-                >
+                <div style={{ '--i': idx }} className="surface-card animate-enter rounded-2xl p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate font-medium text-[var(--text-primary)]">
                         {a.test?.title ? cleanTestTitle(a.test.title) : 'Removed Test'}
                       </p>
-                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{a.test?.topicLabel || '—'}</p>
+                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                        {a.test?.topicLabel || '—'}
+                        {a.test?.subtopicLabel ? ` · ${a.test.subtopicLabel}` : ''}
+                      </p>
                     </div>
                     <span
                       className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
@@ -66,16 +67,15 @@ export default function StudentHistoryPage() {
                     <button
                       type="button"
                       onClick={() => navigate(isDone ? `/performance/${a._id}` : `/test/${a._id}`)}
-                      className="cursor-pointer text-xs font-semibold"
-                      style={{ color: 'var(--accent)' }}
+                      className="btn-secondary !h-8 !px-3 !text-xs"
                     >
-                      {isDone ? 'View Results →' : 'Continue →'}
+                      {isDone ? 'View Results' : 'Continue'}
                     </button>
                   </div>
                 </div>
               );
-            })}
-          </div>
+            }}
+          />
 
           {/* Desktop table */}
           <div className="surface-card animate-enter hidden overflow-x-auto rounded-2xl md:block">
@@ -122,7 +122,7 @@ export default function StudentHistoryPage() {
                           className="cursor-pointer text-xs font-semibold transition hover:underline"
                           style={{ color: 'var(--accent)' }}
                         >
-                          {isDone ? 'View Results →' : 'Continue →'}
+                          {isDone ? 'View Results' : 'Continue'}
                         </button>
                       </td>
                     </tr>

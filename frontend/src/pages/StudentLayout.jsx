@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell.jsx';
-import { ConfirmDialog } from '../components/UiPrimitives.jsx';
+import { ConfirmDialog, NotificationBell } from '../components/UiPrimitives.jsx';
 import { api } from '../api/client.js';
 
-// Shared student data loader + route-driven sidebar shell + start-test confirmation guard.
+// Shared student data loader + route-driven sidebar shell + admin test notifications.
 export default function StudentLayout() {
   const [topics, setTopics] = useState([]);
   const [tests, setTests] = useState([]);
   const [attempts, setAttempts] = useState([]);
   const [dailyThought, setDailyThought] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -18,6 +20,16 @@ export default function StudentLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const res = await api('/notifications');
+      setNotifications(res.notifications || []);
+      setUnreadCount(res.unreadCount || 0);
+    } catch {
+      // Quietly ignore background poll errors.
+    }
+  }, []);
+
   async function loadDashboard() {
     setLoading(true);
     const now = new Date();
@@ -25,16 +37,19 @@ export default function StudentLayout() {
       now.getDate()
     ).padStart(2, '0')}`;
     try {
-      const [topicsRes, testsRes, attemptsRes, thoughtRes] = await Promise.all([
+      const [topicsRes, testsRes, attemptsRes, thoughtRes, notifRes] = await Promise.all([
         api('/topics'),
         api('/tests'),
         api('/attempts/my'),
         api(`/thought-of-the-day?date=${localDate}`).catch(() => null),
+        api('/notifications').catch(() => ({ notifications: [], unreadCount: 0 })),
       ]);
       setTopics(topicsRes.topics);
       setTests(testsRes.tests);
       setAttempts(attemptsRes.attempts);
       setDailyThought(thoughtRes);
+      setNotifications(notifRes.notifications || []);
+      setUnreadCount(notifRes.unreadCount || 0);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -45,6 +60,39 @@ export default function StudentLayout() {
   useEffect(() => {
     loadDashboard();
   }, []);
+
+  useEffect(() => {
+    const timer = setInterval(fetchNotifications, 15_000);
+    const onFocus = () => fetchNotifications();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') fetchNotifications();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [fetchNotifications]);
+
+  async function handleMarkNotificationsRead() {
+    try {
+      await api('/notifications/read', { method: 'PATCH' });
+      setUnreadCount(0);
+      setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    } catch {
+      // Ignore transient errors.
+    }
+  }
+
+  function handleSelectNotification() {
+    handleMarkNotificationsRead();
+    api('/tests')
+      .then((res) => setTests(res.tests))
+      .catch(() => {});
+    navigate('/dashboard/practice');
+  }
 
   async function executeConfirmedStart() {
     if (!pendingStart) return;
@@ -101,7 +149,7 @@ export default function StudentLayout() {
       type: 'custom',
       payload: form,
       busyKey: 'custom-launch',
-      title: `Start custom ${form.topicLabel.trim()} test?`,
+      title: `Start ${form.topicLabel.trim()} — ${form.subtopicLabel.trim()}?`,
       message: `This will start a ${form.durationMinutes}-minute timed test with ${form.questionCount} questions at ${form.difficulty} difficulty.`,
     });
   }
@@ -124,8 +172,21 @@ export default function StudentLayout() {
     },
   ];
 
+  const topNotificationBell = (
+    <NotificationBell
+      notifications={notifications}
+      unreadCount={unreadCount}
+      onMarkRead={handleMarkNotificationsRead}
+      onSelectNotification={handleSelectNotification}
+    />
+  );
+
   return (
-    <AppShell sidebarItems={sidebarItems} activeSidebarId={activeId}>
+    <AppShell
+      sidebarItems={sidebarItems}
+      activeSidebarId={activeId}
+      headerAction={topNotificationBell}
+    >
       <div className="mx-auto max-w-5xl">
         <Outlet
           context={{

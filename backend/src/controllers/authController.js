@@ -9,6 +9,8 @@ const COOKIE_NAME = 'aptify_token';
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 30 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
+const ALLOWED_AVATAR_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
 function issueAuthCookie(res, user) {
   const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
@@ -29,6 +31,7 @@ function toSafeUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
+    avatar: user.avatar || '',
     isEmailVerified: Boolean(user.isEmailVerified),
   };
 }
@@ -172,4 +175,48 @@ export function getMe(req, res) {
 export function logout(_req, res) {
   res.clearCookie(COOKIE_NAME, { httpOnly: true, sameSite: 'lax' });
   res.json({ message: 'Signed out' });
+}
+
+// Saves an uploaded JPG/PNG/WebP profile photo onto the authenticated user's record.
+export async function uploadAvatar(req, res, next) {
+  try {
+    const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    if (!ALLOWED_AVATAR_MIME.has(contentType)) {
+      return res.status(400).json({ message: 'Please upload a valid JPG, PNG, or WebP image.' });
+    }
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(400).json({ message: 'Image file is empty or unreadable.' });
+    }
+    if (req.body.length > MAX_AVATAR_BYTES) {
+      return res.status(400).json({ message: 'Image must be 2 MB or smaller.' });
+    }
+
+    const dataUri = `data:${contentType};base64,${req.body.toString('base64')}`;
+    const updated = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: { avatar: dataUri } },
+      { new: true }
+    );
+    if (!updated) return res.status(404).json({ message: 'User not found' });
+
+    res.json({ user: toSafeUser(updated) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Removes the authenticated user's profile photo.
+export async function removeAvatar(req, res, next) {
+  try {
+    const updated = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: { avatar: '' } },
+      { new: true }
+    );
+    if (!updated) return res.status(404).json({ message: 'User not found' });
+
+    res.json({ user: toSafeUser(updated) });
+  } catch (err) {
+    next(err);
+  }
 }

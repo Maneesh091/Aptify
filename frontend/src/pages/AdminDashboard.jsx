@@ -1,17 +1,32 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { CalmLoader, DifficultyBadge, Expander, cleanTestTitle } from '../components/UiPrimitives.jsx';
+import {
+  CalmLoader,
+  DifficultyBadge,
+  Expander,
+  MobileFadeStack,
+  SelectField,
+  SubjectSubtopicPicker,
+  cleanTestTitle,
+} from '../components/UiPrimitives.jsx';
 import { api } from '../api/client.js';
+
+const DIFFICULTY_OPTIONS = [
+  { value: 'easy', label: 'Easy' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'hard', label: 'Hard' },
+];
 
 // Dedicated Admin page for creating topics, publishing tests, and managing existing tests.
 export default function AdminDashboard() {
   const { topics, tests, loading, error, setError, message, setMessage, loadAll, requestConfirm } = useOutletContext();
   const [busy, setBusy] = useState(false);
 
-  const [topicForm, setTopicForm] = useState({ name: '', description: '' });
+  const [topicForm, setTopicForm] = useState({ name: '', subtopics: '', description: '' });
   const [testForm, setTestForm] = useState({
     title: '',
     topicLabel: '',
+    subtopicLabel: '',
     difficulty: 'medium',
     durationMinutes: 15,
     questionCount: 5,
@@ -24,7 +39,7 @@ export default function AdminDashboard() {
     setMessage('');
     try {
       await api('/topics', { method: 'POST', body: topicForm });
-      setTopicForm({ name: '', description: '' });
+      setTopicForm({ name: '', subtopics: '', description: '' });
       setMessage('Topic saved successfully.');
       loadAll();
     } catch (err) {
@@ -39,7 +54,7 @@ export default function AdminDashboard() {
     setBusy(true);
     try {
       await api('/tests', { method: 'POST', body: testForm });
-      setTestForm({ ...testForm, title: '', topicLabel: '' });
+      setTestForm({ ...testForm, title: '', topicLabel: '', subtopicLabel: '' });
       setMessage('Test created and published.');
       loadAll();
     } catch (err) {
@@ -123,11 +138,11 @@ export default function AdminDashboard() {
       <div className="space-y-4">
         <Expander
           title="Create a New Test"
-          subtitle="Set the subject, difficulty, question count, and time limit."
+          subtitle="Set the core subject, subtopic, difficulty, question count, and time limit."
         >
           <form onSubmit={handleCreateTest} className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="sm:col-span-2">
+            <div className="grid grid-cols-12 gap-3">
+              <div className="col-span-12">
                 <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Test Title</label>
                 <input
                   required
@@ -138,37 +153,27 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Subject / Topic</label>
-                <input
-                  required
-                  list="admin-topic-options"
-                  value={testForm.topicLabel}
-                  onChange={(e) => setTestForm({ ...testForm, topicLabel: e.target.value })}
-                  placeholder="e.g. Logical Reasoning"
-                  className="input-classic"
-                />
-                <datalist id="admin-topic-options">
-                  {topics.map((t) => (
-                    <option key={t._id} value={t.name} />
-                  ))}
-                </datalist>
-              </div>
+              <SubjectSubtopicPicker
+                topics={topics}
+                topicLabel={testForm.topicLabel}
+                subtopicLabel={testForm.subtopicLabel}
+                onChangeTopic={(val) => setTestForm((prev) => ({ ...prev, topicLabel: val }))}
+                onChangeSubtopic={(val) => setTestForm((prev) => ({ ...prev, subtopicLabel: val }))}
+                strict={false}
+                subjectSpanClass="col-span-12 sm:col-span-6"
+                subtopicSpanClass="col-span-12 sm:col-span-6"
+              />
 
-              <div>
+              <div className="col-span-12 sm:col-span-4">
                 <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Difficulty</label>
-                <select
+                <SelectField
                   value={testForm.difficulty}
-                  onChange={(e) => setTestForm({ ...testForm, difficulty: e.target.value })}
-                  className="input-classic"
-                >
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
-                </select>
+                  onChange={(val) => setTestForm({ ...testForm, difficulty: val })}
+                  options={DIFFICULTY_OPTIONS}
+                />
               </div>
 
-              <div>
+              <div className="col-span-6 sm:col-span-4">
                 <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Questions</label>
                 <input
                   type="number"
@@ -180,7 +185,7 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              <div>
+              <div className="col-span-6 sm:col-span-4">
                 <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Time Limit (minutes)</label>
                 <input
                   type="number"
@@ -193,7 +198,7 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
               <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
                 <input
                   type="checkbox"
@@ -203,7 +208,7 @@ export default function AdminDashboard() {
                 />
                 Prepare questions immediately so the test starts without delay
               </label>
-              <button disabled={busy} className="btn-primary">
+              <button disabled={busy} className="btn-primary w-full sm:w-auto">
                 {busy ? 'Creating...' : 'Create & Publish Test'}
               </button>
             </div>
@@ -212,20 +217,29 @@ export default function AdminDashboard() {
 
         <Expander
           title="Manage Topics & Courses"
-          subtitle={`${topics.length} active subjects available in student filters.`}
+          subtitle={`${topics.length} active subjects available in the catalog.`}
         >
           <form onSubmit={handleCreateTopic} className="grid gap-3 sm:grid-cols-12">
-            <div className="sm:col-span-5">
-              <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Subject Name</label>
+            <div className="sm:col-span-4">
+              <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Core Subject Name</label>
               <input
                 required
                 value={topicForm.name}
                 onChange={(e) => setTopicForm({ ...topicForm, name: e.target.value })}
-                placeholder="e.g. Probability"
+                placeholder="e.g. Artificial Intelligence"
                 className="input-classic"
               />
             </div>
-            <div className="sm:col-span-5">
+            <div className="sm:col-span-4">
+              <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Subtopics (comma separated)</label>
+              <input
+                value={topicForm.subtopics}
+                onChange={(e) => setTopicForm({ ...topicForm, subtopics: e.target.value })}
+                placeholder="e.g. Search, Planning, Agents"
+                className="input-classic"
+              />
+            </div>
+            <div className="sm:col-span-2">
               <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Description</label>
               <input
                 value={topicForm.description}
@@ -249,14 +263,16 @@ export default function AdminDashboard() {
                   className="surface-subtle inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs text-[var(--text-primary)]"
                 >
                   <span>{t.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteTopic(t)}
-                    title={`Remove ${t.name}`}
-                    className="cursor-pointer text-[var(--text-muted)] transition hover:text-[var(--danger)]"
-                  >
-                    ×
-                  </button>
+                  {!t.isCatalog && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTopic(t)}
+                      title={`Remove ${t.name}`}
+                      className="cursor-pointer text-[var(--text-muted)] transition hover:text-[var(--danger)]"
+                    >
+                      ×
+                    </button>
+                  )}
                 </span>
               ))}
             </div>
@@ -264,25 +280,26 @@ export default function AdminDashboard() {
         </Expander>
       </div>
 
-      {/* Mobile stacked test cards */}
-      <div className="space-y-3 md:hidden">
-        {tests.length === 0 ? (
-          <div className="surface-card rounded-2xl p-6 text-center text-sm text-[var(--text-secondary)]">
-            No tests created yet. Open "Create a New Test" above to add your first one.
-          </div>
-        ) : (
-          tests.map((t, idx) => (
-            <div
-              key={t._id}
-              style={{ '--i': idx }}
-              className="surface-card animate-enter space-y-3 rounded-2xl p-4"
-            >
+      {/* Mobile sticky fade-stack test cards */}
+      {tests.length === 0 ? (
+        <div className="surface-card rounded-2xl p-6 text-center text-sm text-[var(--text-secondary)] md:hidden">
+          No tests created yet. Open "Create a New Test" above to add your first one.
+        </div>
+      ) : (
+        <MobileFadeStack
+          items={tests}
+          keyExtractor={(t) => t._id}
+          renderItem={(t, idx) => (
+            <div style={{ '--i': idx }} className="surface-card animate-enter space-y-3 rounded-2xl p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-serif-display text-base font-semibold text-[var(--text-primary)]">
                     {cleanTestTitle(t.title)}
                   </p>
-                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{t.topicLabel}</p>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    {t.topicLabel}
+                    {t.subtopicLabel ? ` · ${t.subtopicLabel}` : ''}
+                  </p>
                 </div>
                 <span
                   className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold"
@@ -322,9 +339,9 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </div>
-          ))
-        )}
-      </div>
+          )}
+        />
+      )}
 
       {/* Desktop tests table */}
       <div className="surface-card animate-enter hidden overflow-x-auto rounded-2xl md:block">
@@ -350,7 +367,10 @@ export default function AdminDashboard() {
               tests.map((t) => (
                 <tr key={t._id} className="transition-colors hover:bg-[var(--bg-subtle)]/40">
                   <td className="px-5 py-3.5 font-medium text-[var(--text-primary)]">{cleanTestTitle(t.title)}</td>
-                  <td className="px-5 py-3.5 text-xs text-[var(--text-secondary)]">{t.topicLabel}</td>
+                  <td className="px-5 py-3.5 text-xs text-[var(--text-secondary)]">
+                    {t.topicLabel}
+                    {t.subtopicLabel ? ` · ${t.subtopicLabel}` : ''}
+                  </td>
                   <td className="px-5 py-3.5 font-mono-timer text-xs text-[var(--text-secondary)]">
                     <span className="inline-flex items-center gap-2">
                       <span>{t.questionCount}Q · {t.durationMinutes}m</span>

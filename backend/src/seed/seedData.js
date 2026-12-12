@@ -5,19 +5,9 @@ import { connectDB } from '../config/db.js';
 import User from '../models/User.js';
 import Topic from '../models/Topic.js';
 import Test from '../models/Test.js';
+import { SUBJECT_CATALOG, normalizeSlug } from '../data/subjectCatalog.js';
 
-const STARTER_TOPICS = [
-  { name: 'Quantitative Analysis', slug: 'quantitative-analysis', section: 'unified', description: 'Percentages, ratios, probability, and data interpretation.' },
-  { name: 'Logical Reasoning', slug: 'logical-reasoning', section: 'unified', description: 'Puzzles, syllogisms, patterns, and deductive logic.' },
-  { name: 'Verbal Aptitude', slug: 'verbal-aptitude', section: 'unified', description: 'Comprehension, grammar, synonyms, and critical reasoning.' },
-  { name: 'Applied Mathematics', slug: 'applied-mathematics', section: 'unified', description: 'Algebra, permutations, combinations, and time-speed-distance.' },
-  { name: 'Data Structures & Algorithms', slug: 'data-structures-algorithms', section: 'unified', description: 'Arrays, trees, graphs, sorting, and complexity analysis.' },
-  { name: 'Database Management Systems', slug: 'database-management-systems', section: 'unified', description: 'SQL, normalization, indexing, and transactions.' },
-  { name: 'Operating Systems', slug: 'operating-systems', section: 'unified', description: 'Processes, scheduling, deadlocks, and virtual memory.' },
-  { name: 'Computer Networks', slug: 'computer-networks', section: 'unified', description: 'OSI model, TCP/IP, routing, and HTTP protocols.' },
-];
-
-// Idempotently seeds starter unified subjects and sample tests.
+// Idempotently seeds starter unified subjects (with curated subtopics) and sample tests.
 async function seed() {
   await connectDB();
 
@@ -32,16 +22,26 @@ async function seed() {
     });
   }
 
-  for (const item of STARTER_TOPICS) {
-    await Topic.updateOne({ slug: item.slug }, { $setOnInsert: item }, { upsert: true });
+  for (const item of SUBJECT_CATALOG) {
+    const slug = normalizeSlug(item.name);
+    await Topic.updateOne(
+      { slug },
+      {
+        $setOnInsert: { name: item.name, slug, section: 'unified', description: item.description, isActive: true },
+        $addToSet: { subtopics: { $each: item.subtopics } },
+      },
+      { upsert: true }
+    );
   }
 
   const starterTests = [
     {
       title: 'Quantitative Practice Sprint',
       section: 'unified',
-      topicKey: 'quantitative-analysis',
-      topicLabel: 'Quantitative Analysis',
+      topicKey: 'quantitative-aptitude',
+      topicLabel: 'Quantitative Aptitude',
+      subtopicKey: 'percentages-profit-and-loss',
+      subtopicLabel: 'Percentages & Profit and Loss',
       difficulty: 'medium',
       description: 'Timed quantitative practice assessment.',
       durationMinutes: 10,
@@ -54,6 +54,8 @@ async function seed() {
       section: 'unified',
       topicKey: 'logical-reasoning',
       topicLabel: 'Logical Reasoning',
+      subtopicKey: 'syllogisms-venn-diagrams',
+      subtopicLabel: 'Syllogisms & Venn Diagrams',
       difficulty: 'medium',
       description: 'Logical patterns and reasoning assessment.',
       durationMinutes: 10,
@@ -66,6 +68,8 @@ async function seed() {
       section: 'unified',
       topicKey: 'data-structures-algorithms',
       topicLabel: 'Data Structures & Algorithms',
+      subtopicKey: 'trees-binary-search-trees-traversals',
+      subtopicLabel: 'Trees, Binary Search Trees & Traversals',
       difficulty: 'medium',
       description: 'Timed assessment covering core data structures.',
       durationMinutes: 15,

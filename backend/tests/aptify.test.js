@@ -31,7 +31,8 @@ test('aiServiceClient posts topic, difficulty, count, and excludeQuestions to Py
   };
 
   const result = await generateQuestions({
-    topicLabel: 'Quantitative Analysis',
+    topicLabel: 'Quantitative Aptitude',
+    subtopicLabel: 'Percentages & Profit and Loss',
     difficulty: 'easy',
     count: 1,
     excludeQuestions: ['What is 1 + 1?'],
@@ -41,7 +42,8 @@ test('aiServiceClient posts topic, difficulty, count, and excludeQuestions to Py
 
   assert.equal(seenUrl, 'http://127.0.0.1:8000/generate');
   assert.deepEqual(seenBody, {
-    topicLabel: 'Quantitative Analysis',
+    topicLabel: 'Quantitative Aptitude',
+    subtopicLabel: 'Percentages & Profit and Loss',
     difficulty: 'easy',
     count: 1,
     excludeQuestions: ['What is 1 + 1?'],
@@ -127,8 +129,9 @@ test('resolveQuestionsWithCache passes existing questions as excludeQuestions an
   };
 
   const result = await resolveQuestionsWithCache({
-    section: 'course',
+    section: 'unified',
     topicLabel: 'Operating Systems',
+    subtopicLabel: "Deadlocks & Banker's Algorithm",
     difficulty: 'hard',
     count: 5,
     cacheModel: fakeCacheModel,
@@ -150,9 +153,12 @@ test('resolveQuestionsWithCache passes existing questions as excludeQuestions an
   });
 
   assert.equal(seenInput.count, 3);
+  assert.equal(seenInput.subtopicLabel, "Deadlocks & Banker's Algorithm");
   assert.deepEqual(seenInput.excludeQuestions, ['C1', 'C2']);
   assert.equal(stored.length, 3);
   assert.equal(stored[0].topicKey, 'operating-systems');
+  assert.equal(stored[0].subtopicKey, 'deadlocks-banker-s-algorithm');
+  assert.equal(stored[0].questionKey, 'g0');
   assert.equal(result.source, 'mixed');
   assert.equal(result.questions.length, 5);
 });

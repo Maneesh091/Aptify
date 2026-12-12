@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Timer from '../components/Timer.jsx';
-import { CalmLoader, ConfirmDialog, Expander, ThemeToggle, cleanTestTitle } from '../components/UiPrimitives.jsx';
+import { CalmLoader, ConfirmDialog, Expander, QuestionStem, ThemeToggle, cleanTestTitle } from '../components/UiPrimitives.jsx';
 import { api } from '../api/client.js';
 
 const FONT_STEM_CLASSES = ['text-xl sm:text-2xl', 'text-2xl sm:text-[1.65rem]', 'text-[1.65rem] sm:text-3xl'];
@@ -348,7 +348,7 @@ export default function TestRunnerPage() {
               onClick={() => jumpToNextMatching((q) => answers[q._id] === undefined)}
               className="cursor-pointer rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
-              Jump to next unanswered →
+              Jump to next unanswered
             </button>
           )}
           {markedCount > 0 && (
@@ -358,7 +358,7 @@ export default function TestRunnerPage() {
               className="cursor-pointer rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition hover:bg-[var(--warning-soft)]"
               style={{ color: 'var(--warning)' }}
             >
-              Jump to next marked for review →
+              Jump to next marked for review
             </button>
           )}
         </div>
@@ -371,7 +371,10 @@ export default function TestRunnerPage() {
       <header className="sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap sm:px-6">
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-[var(--text-secondary)]">{exam.topicLabel}</p>
+            <p className="truncate text-xs font-medium text-[var(--text-secondary)]">
+              {exam.topicLabel}
+              {exam.subtopicLabel ? ` · ${exam.subtopicLabel}` : ''}
+            </p>
             <h1 className="truncate font-serif-display text-base font-semibold text-[var(--text-primary)] sm:text-xl">
               {cleanTestTitle(exam.testTitle)}
             </h1>
@@ -409,7 +412,7 @@ export default function TestRunnerPage() {
             <button
               disabled={submitting}
               onClick={() => setConfirmSubmit(true)}
-              className="btn-primary !h-9 !px-4"
+              className="btn-primary !h-9 !px-3 !text-xs sm:!px-4"
             >
               Submit Test
             </button>
@@ -436,7 +439,7 @@ export default function TestRunnerPage() {
 
         <div className="lg:col-span-8">
           {currentQuestion && (
-            <div key={currentQuestion._id} className="surface-card animate-question rounded-2xl p-6 sm:p-8">
+            <div key={currentQuestion._id} className="surface-card animate-question rounded-2xl p-4 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className="text-xs font-semibold text-[var(--text-secondary)]">
@@ -511,11 +514,12 @@ export default function TestRunnerPage() {
                 </div>
               </div>
 
-              <h2
-                className={`mt-5 font-serif-display font-medium leading-relaxed text-[var(--text-primary)] ${FONT_STEM_CLASSES[textScale]}`}
-              >
-                {currentQuestion.questionText}
-              </h2>
+              <div className="mt-5">
+                <QuestionStem
+                  text={currentQuestion.questionText}
+                  textClassName={`font-serif-display font-medium leading-relaxed text-[var(--text-primary)] ${FONT_STEM_CLASSES[textScale]}`}
+                />
+              </div>
 
               <div className="mt-6 space-y-2.5">
                 {currentQuestion.options.map((opt, idx) => {
@@ -592,7 +596,7 @@ export default function TestRunnerPage() {
                     onClick={() => setCurrentIdx((i) => i - 1)}
                     className="btn-secondary !h-9 !px-4 !text-xs disabled:opacity-40"
                   >
-                    ← Previous
+                    Previous
                   </button>
 
                   {hasCurrentAnswer && (
@@ -612,7 +616,7 @@ export default function TestRunnerPage() {
                     onClick={() => setCurrentIdx((i) => i + 1)}
                     className="btn-primary !h-9 !px-4 !text-xs"
                   >
-                    Next Question →
+                    Next Question
                   </button>
                 ) : (
                   <button
