@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import AptifyLogo from '../components/AptifyLogo.jsx';
 import { SlidingTabs, ThemeToggle, scrollToPageTop } from '../components/UiPrimitives.jsx';
 
 const AUTH_TABS = [
@@ -80,15 +81,20 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-[var(--bg-canvas)] px-4 py-5 sm:px-6 sm:py-7">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between">
-        <Link to="/" className="btn-secondary !h-9 !px-3.5 !text-xs">
+    <div className="relative flex min-h-screen flex-col justify-between overflow-x-clip bg-[var(--bg-canvas)] px-4 py-5 sm:px-6 sm:py-7">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 left-1/2 h-80 w-[520px] -translate-x-1/2 rounded-full opacity-15 blur-[100px]"
+        style={{ background: 'radial-gradient(circle, var(--accent) 0%, transparent 70%)' }}
+      />
+      <header className="relative mx-auto flex w-full max-w-5xl items-center justify-between">
+        <Link to="/" className="btn-secondary !h-9 !rounded-full !px-3.5 !text-xs">
           ← Home
         </Link>
         <ThemeToggle />
       </header>
 
-      <main className="mx-auto my-auto w-full max-w-[430px] py-6">
+      <main className="relative mx-auto my-auto w-full max-w-[430px] py-6">
         <div
           className="surface-card animate-enter rounded-3xl p-6 sm:p-8"
           style={{ boxShadow: 'var(--shadow-float)' }}
@@ -98,18 +104,12 @@ export default function AuthPage() {
               type="button"
               onClick={scrollToPageTop}
               aria-label="Scroll to top"
-              className="inline-flex cursor-pointer items-center gap-2.5"
+              className="inline-flex cursor-pointer items-center"
             >
-              <span
-                className="flex h-9 w-9 items-center justify-center rounded-xl font-serif-display text-base font-semibold transition-transform duration-200 hover:scale-105"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
-              >
-                A
-              </span>
-              <span className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">Aptify</span>
+              <AptifyLogo size="md" />
             </button>
 
-            <h1 className="mt-4 font-serif-display text-2xl font-semibold text-[var(--text-primary)] sm:text-[1.75rem]">
+            <h1 className="mt-4 text-2xl font-extrabold text-[var(--text-primary)] sm:text-[1.75rem]">
               {mode === 'login'
                 ? 'Welcome back'
                 : registerStep === 'otp'

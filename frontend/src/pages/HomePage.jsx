@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import AptifyLogo from '../components/AptifyLogo.jsx';
 import { HamburgerButton, Reveal, ThemeToggle, scrollToPageTop } from '../components/UiPrimitives.jsx';
 
 const SUBJECTS = [
@@ -34,6 +35,13 @@ const SUBJECTS = [
   },
 ];
 
+const PREVIEW_SUBJECTS = [
+  { label: 'Quantitative Aptitude', tone: '#38BDF8', icon: 'M4 6h16M4 12h16M4 18h10' },
+  { label: 'Logical Reasoning', tone: '#C084FC', icon: 'M9.5 4a4.5 4.5 0 0 0-3.2 7.7L12 18l5.7-6.3A4.5 4.5 0 0 0 14.5 4c-1 0-1.9.4-2.5 1A3.6 3.6 0 0 0 9.5 4Z' },
+  { label: 'General Awareness', tone: '#34D399', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0c2.4 2.4 3.5 5.6 3.5 9s-1.1 6.6-3.5 9m0-18C9.6 5.4 8.5 8.6 8.5 12s1.1 6.6 3.5 9M3.5 12h17' },
+  { label: 'Computer Knowledge', tone: '#60A5FA', icon: 'M4 5h16v10H4V5Zm-1 13h18' },
+];
+
 const HIGHLIGHTS = [
   { title: 'One Unified Flow', desc: 'Pick any subject, difficulty, and question count without switching menus.' },
   { title: 'Fresh Topic Coverage', desc: 'Questions span distinct subtopics of your chosen subject.' },
@@ -41,16 +49,56 @@ const HIGHLIGHTS = [
   { title: 'Detailed Score Review', desc: 'Accuracy gauge, time taken, and clear explanations after every attempt.' },
 ];
 
-// Clean, responsive landing page with smooth scroll transitions and mobile navigation.
+const REVIEWS = [
+  {
+    name: 'Ananya Verma',
+    role: 'B.Tech CSE · Final Year',
+    initials: 'AV',
+    quote:
+      'Switching between Quantitative Analysis and DBMS practice in one workspace saved me hours. The timed exam runner and clear explanations helped me spot weak concepts fast.',
+  },
+  {
+    name: 'Karthik Nair',
+    role: 'MCA · Placement Prep',
+    initials: 'KN',
+    quote:
+      'Using Mark for Review and option elimination during timed Aptify tests felt just like a real placement exam. Tracking my accuracy kept me consistent every week.',
+  },
+  {
+    name: 'Meera Kulkarni',
+    role: 'B.Tech ECE · 3rd Year',
+    initials: 'MK',
+    quote:
+      'Being able to enter any course like Operating Systems or Computer Networks and immediately get fresh questions made semester and interview prep effortless.',
+  },
+  {
+    name: 'Siddharth Rao',
+    role: 'Graduate · Software Track',
+    initials: 'SR',
+    quote:
+      'The post-test report shows exact time spent and why each answer is right or wrong. It turned short 10-minute drills into measurable progress.',
+  },
+];
+
+// Landing homepage matching the dark obsidian & warm coral theme with clear onboarding.
 export default function HomePage() {
   const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [reviewPage, setReviewPage] = useState(0);
+  const visibleReviews = REVIEWS.slice(reviewPage * 2, reviewPage * 2 + 2);
   const dashboardPath = user?.role === 'admin' ? '/admin' : '/dashboard';
   const practicePath = user ? (user.role === 'admin' ? '/admin' : '/dashboard/practice') : '/auth?mode=register';
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/90 backdrop-blur-md">
+    <div className="relative min-h-screen overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* Subtle ambient coral glow matching hero reference */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-28 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full opacity-20 blur-[110px]"
+        style={{ background: 'radial-gradient(circle, var(--accent) 0%, transparent 70%)' }}
+      />
+
+      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <button
             type="button"
@@ -59,42 +107,40 @@ export default function HomePage() {
               scrollToPageTop();
             }}
             aria-label="Scroll to top"
-            className="flex cursor-pointer items-center gap-2.5 text-left"
+            className="flex cursor-pointer items-center text-left"
           >
-            <div
-              className="flex h-9 w-9 items-center justify-center rounded-xl font-serif-display text-base font-semibold transition-transform duration-200 hover:scale-105"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
-            >
-              A
-            </div>
-            <span className="font-serif-display text-lg font-semibold tracking-tight text-[var(--text-primary)]">
-              Aptify
-            </span>
+            <AptifyLogo size="md" />
           </button>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-[var(--text-secondary)] md:flex">
+          <nav className="hidden items-center gap-8 text-sm font-medium text-[var(--text-secondary)] md:flex">
             <a href="#features" className="transition hover:text-[var(--text-primary)]">
               Features
             </a>
             <a href="#subjects" className="transition hover:text-[var(--text-primary)]">
               Subjects
             </a>
+            <a href="#reviews" className="transition hover:text-[var(--text-primary)]">
+              Reviews
+            </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <ThemeToggle compact />
             <div className="hidden items-center gap-2 sm:flex">
               {user ? (
-                <Link to={dashboardPath} className="btn-primary !h-9 !px-4 !text-xs">
-                  Dashboard →
+                <Link to={dashboardPath} className="btn-primary !h-9 !rounded-full !px-4 !text-xs">
+                  Go to Dashboard →
                 </Link>
               ) : (
                 <>
-                  <Link to="/auth?mode=login" className="btn-secondary !h-9 !px-4 !text-xs">
+                  <Link
+                    to="/auth?mode=login"
+                    className="px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+                  >
                     Login
                   </Link>
-                  <Link to="/auth?mode=register" className="btn-primary !h-9 !px-4 !text-xs">
-                    Sign Up
+                  <Link to="/auth?mode=register" className="btn-primary !h-9 !rounded-full !px-4 !text-xs">
+                    Sign Up →
                   </Link>
                 </>
               )}
@@ -130,6 +176,14 @@ export default function HomePage() {
                   <span>Subjects</span>
                   <span className="text-xs text-[var(--text-muted)]">›</span>
                 </a>
+                <a
+                  href="#reviews"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)]"
+                >
+                  <span>Reviews</span>
+                  <span className="text-xs text-[var(--text-muted)]">›</span>
+                </a>
               </nav>
 
               <div className="mt-3 flex items-center justify-end gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-2">
@@ -137,7 +191,7 @@ export default function HomePage() {
                   <Link
                     to={dashboardPath}
                     onClick={() => setMenuOpen(false)}
-                    className="btn-primary !h-9 w-full !text-xs"
+                    className="btn-primary !h-9 w-full !rounded-full !text-xs"
                   >
                     Go to Dashboard →
                   </Link>
@@ -146,16 +200,16 @@ export default function HomePage() {
                     <Link
                       to="/auth?mode=login"
                       onClick={() => setMenuOpen(false)}
-                      className="btn-secondary !h-9 flex-1 !text-xs"
+                      className="btn-secondary !h-9 flex-1 !rounded-full !text-xs"
                     >
                       Login
                     </Link>
                     <Link
                       to="/auth?mode=register"
                       onClick={() => setMenuOpen(false)}
-                      className="btn-primary !h-9 flex-1 !text-xs"
+                      className="btn-primary !h-9 flex-1 !rounded-full !text-xs"
                     >
-                      Sign Up
+                      Sign Up →
                     </Link>
                   </>
                 )}
@@ -165,87 +219,208 @@ export default function HomePage() {
         </div>
       </header>
 
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-20">
-        <div className="animate-enter lg:col-span-7">
+      {/* Hero Section */}
+      <section className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-20">
+        <div className="animate-enter lg:col-span-6">
           <span
-            className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold"
-            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+            className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-semibold"
+            style={{
+              backgroundColor: 'var(--accent-soft)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--accent)',
+            }}
           >
-            Simple, Focused Exam Practice
+            <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5">
+              <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" />
+            </svg>
+            Smarter. Focused. Exam-Ready.
           </span>
 
-          <h1 className="mt-5 font-serif-display text-3xl font-semibold leading-[1.12] text-[var(--text-primary)] sm:text-5xl">
+          <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight text-[var(--text-primary)] sm:text-5xl lg:text-[3.25rem]">
             Pick Any Subject.
-            <span className="block" style={{ color: 'var(--accent)' }}>
-              Practice With Clarity.
+            <span className="mt-1 block" style={{ color: 'var(--accent)' }}>
+              Practice With{' '}
+              <span className="relative inline-block">
+                Clarity.
+                <svg
+                  viewBox="0 0 180 14"
+                  fill="none"
+                  aria-hidden="true"
+                  className="absolute -bottom-2 left-0 w-full"
+                >
+                  <path
+                    d="M3 10C48 3 128 2 177 8"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
             </span>
           </h1>
 
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-            Aptify brings aptitude and course assessments into one clean workspace—choose a subject, set difficulty and question count, and track your growth.
+          <p className="mt-5 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
+            Aptify brings you structured and focused assessments to ace the right concepts, track your progress, and boost your confidence.
           </p>
 
-          <div className="mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
-            <Link to={user ? dashboardPath : '/auth?mode=register'} className="btn-primary !h-10 !px-5 !text-xs sm:!h-11 sm:!px-6 sm:!text-sm">
-              {user ? 'Open Dashboard →' : 'Start Practicing Free →'}
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link
+              to={user ? dashboardPath : '/auth?mode=register'}
+              className="btn-primary !h-11 gap-2 !rounded-full !px-6 !text-sm shadow-lg"
+              style={{ boxShadow: '0 10px 28px -8px rgba(255, 120, 79, 0.45)' }}
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+                <path d="M13.5 3.5c3.5 0 6.5 3 6.5 6.5 0 3.7-3.4 7.7-8.4 10.6l-1.9-1.9-2.8 1.2 1.2-2.8-1.9-1.9C9.1 10.2 13.1 6.8 13.5 3.5Z" />
+              </svg>
+              {user ? 'Open Dashboard' : 'Start Practicing Free'}
             </Link>
-            <a href="#subjects" className="btn-secondary !h-10 !px-4 !text-xs sm:!h-11 sm:!px-5 sm:!text-sm">
+            <a
+              href="#subjects"
+              className="btn-secondary !h-11 gap-2 !rounded-full !px-5 !text-sm"
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5 opacity-80">
+                <path d="M8 5v14l11-7-11-7Z" />
+              </svg>
               Explore Subjects
             </a>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[var(--text-secondary)]">
-            {['Any Subject', 'Custom Question Count', 'Real Exam Timer', 'Detailed Review'].map((item) => (
-              <span key={item} className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
-                {item}
+          <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs font-medium text-[var(--text-secondary)]">
+            {[
+              { label: 'Any Subject', icon: 'M13 2 4 14h6l-1 8 9-12h-6l1-8Z' },
+              { label: 'Real-Time Analytics', icon: 'M5 20V10m7 10V4m7 16v-7' },
+              { label: 'Exam Focused', icon: 'M12 3 4 7v5c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V7l-8-4Z' },
+              { label: 'Built for You', icon: 'm12 3 2.5 5.3 5.8.8-4.2 4.1 1 5.8L12 16.2 6.9 19l1-5.8-4.2-4.1 5.8-.8L12 3Z' },
+            ].map((item) => (
+              <span key={item.label} className="inline-flex items-center gap-1.5">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-3.5 w-3.5"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  <path d={item.icon} />
+                </svg>
+                {item.label}
               </span>
             ))}
           </div>
         </div>
 
-        <div className="animate-enter lg:col-span-5" style={{ '--i': 2 }}>
-          <div className="surface-card surface-interactive rounded-3xl p-5 sm:p-7" style={{ boxShadow: 'var(--shadow-float)' }}>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="surface-subtle rounded-2xl p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Progress</p>
-                <p className="mt-1 font-mono-timer text-2xl font-bold" style={{ color: 'var(--accent)' }}>
-                  +78%
-                </p>
+        {/* Hero Preview Card with curved coral ring accents */}
+        <div className="animate-enter relative lg:col-span-6" style={{ '--i': 2 }}>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-10 -right-8 h-56 w-56 rounded-full border border-[var(--accent)]/20 opacity-70"
+            style={{ background: 'radial-gradient(circle at 30% 30%, rgba(255,120,79,0.22), transparent 68%)' }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-8 -left-10 h-44 w-44 rounded-full border border-[var(--accent)]/20 opacity-60"
+            style={{ background: 'radial-gradient(circle at 70% 70%, rgba(255,120,79,0.18), transparent 70%)' }}
+          />
+
+          <div
+            className="surface-card surface-interactive relative rounded-3xl p-5 sm:p-6"
+            style={{ boxShadow: 'var(--shadow-float)' }}
+          >
+            <div className="grid grid-cols-2 gap-3.5">
+              <div className="surface-subtle flex items-center justify-between rounded-2xl p-4">
+                <div>
+                  <p className="text-[11px] font-medium text-[var(--text-secondary)]">Your Accuracy</p>
+                  <p className="mt-1 font-mono-timer text-2xl font-extrabold" style={{ color: 'var(--accent)' }}>
+                    +78%
+                  </p>
+                </div>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                  className="h-5 w-5"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 17 9 11l4 4 8-8m0 0h-5m5 0v5" />
+                </svg>
               </div>
-              <div className="surface-subtle rounded-2xl p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Mock Score</p>
-                <p className="mt-1 font-mono-timer text-2xl font-bold text-[var(--text-primary)]">82/100</p>
+
+              <div className="surface-subtle flex items-center justify-between rounded-2xl p-4">
+                <div>
+                  <p className="text-[11px] font-medium text-[var(--text-secondary)]">Practice Streak</p>
+                  <p className="mt-1 font-mono-timer text-2xl font-extrabold text-[var(--text-primary)]">
+                    82 <span className="text-sm font-semibold text-[var(--text-muted)]">/ 100</span>
+                  </p>
+                </div>
+                <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5" style={{ color: 'var(--accent)' }}>
+                  <path d="M12.5 2.5c.4 3.1-1.2 5.2-2.8 6.8-.9.9-1.5 2-1.5 3.3 0 2.1 1.7 3.9 3.8 3.9s3.8-1.7 3.8-3.8c0-1.6-.8-3.2-2-4.6 2.8 1.2 4.7 4 4.7 7.1a6.5 6.5 0 1 1-13 0c0-3.6 2.6-6.9 7-12.7Z" />
+                </svg>
               </div>
             </div>
 
-            <div className="mt-4 space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
-              {['Quantitative Analysis', 'Logical Reasoning', 'Operating Systems', 'Computer Networks'].map((label) => (
-                <div key={label} className="flex items-center justify-between text-xs font-medium text-[var(--text-primary)]">
-                  <span>{label}</span>
-                  <span
-                    className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                    style={{ backgroundColor: 'var(--success-soft)', color: 'var(--success)' }}
+            <div className="mt-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-xs font-bold text-[var(--text-primary)]">Continue Practice</p>
+                <Link
+                  to={practicePath}
+                  className="text-[11px] font-semibold transition hover:opacity-80"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  View All →
+                </Link>
+              </div>
+
+              <div className="space-y-2.5">
+                {PREVIEW_SUBJECTS.map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-3 py-2.5"
                   >
-                    Ready
-                  </span>
-                </div>
-              ))}
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="flex h-7 w-7 items-center justify-center rounded-lg"
+                        style={{ backgroundColor: `${row.tone}1A`, color: row.tone }}
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} className="h-4 w-4">
+                          <path strokeLinecap="round" strokeLinejoin="round" d={row.icon} />
+                        </svg>
+                      </span>
+                      <span className="text-xs font-medium text-[var(--text-primary)]">{row.label}</span>
+                    </div>
+
+                    <Link
+                      to={practicePath}
+                      className="rounded-full px-3 py-1 text-[10px] font-semibold transition hover:opacity-85"
+                      style={{ backgroundColor: 'var(--success-soft)', color: 'var(--success)' }}
+                    >
+                      Practice
+                    </Link>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section id="subjects" className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/50 py-14 sm:py-16">
+      {/* Subjects Section */}
+      <section id="subjects" className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/45 py-14 sm:py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <Reveal className="max-w-2xl">
             <span
-              className="inline-block rounded-full px-3 py-1 text-xs font-semibold"
-              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+              className="inline-block rounded-full border px-3 py-1 text-xs font-semibold"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--accent)',
+              }}
             >
               Unified Subjects
             </span>
-            <h2 className="mt-3 font-serif-display text-2xl font-semibold text-[var(--text-primary)] sm:text-3xl">
+            <h2 className="mt-3 text-2xl font-extrabold text-[var(--text-primary)] sm:text-3xl">
               Master aptitude and technical subjects in one place
             </h2>
             <p className="mt-2 text-sm text-[var(--text-secondary)]">
@@ -266,7 +441,7 @@ export default function HomePage() {
                         {subject.icon}
                       </svg>
                     </div>
-                    <h3 className="mt-4 text-base font-semibold text-[var(--text-primary)]">{subject.title}</h3>
+                    <h3 className="mt-4 text-base font-bold text-[var(--text-primary)]">{subject.title}</h3>
                     <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">{subject.desc}</p>
                   </div>
 
@@ -284,16 +459,21 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Why Aptify + Bottom CTA */}
       <section id="features" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
         <div className="grid items-center gap-8 lg:grid-cols-12">
           <Reveal className="lg:col-span-5">
             <span
-              className="inline-block rounded-full px-3 py-1 text-xs font-semibold"
-              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+              className="inline-block rounded-full border px-3 py-1 text-xs font-semibold"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--accent)',
+              }}
             >
               Why Aptify?
             </span>
-            <h2 className="mt-3 font-serif-display text-2xl font-semibold text-[var(--text-primary)] sm:text-3xl">
+            <h2 className="mt-3 text-2xl font-extrabold text-[var(--text-primary)] sm:text-3xl">
               Everything you need for calm, focused preparation
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
@@ -305,7 +485,7 @@ export default function HomePage() {
             {HIGHLIGHTS.map((item, idx) => (
               <Reveal key={item.title} delay={idx * 65}>
                 <div className="surface-card surface-interactive h-full rounded-2xl p-5">
-                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">{item.title}</h3>
+                  <h3 className="text-sm font-bold text-[var(--text-primary)]">{item.title}</h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">{item.desc}</p>
                 </div>
               </Reveal>
@@ -313,21 +493,99 @@ export default function HomePage() {
           </div>
         </div>
 
+        {/* Student Reviews Section */}
+        <section id="reviews" className="mt-16 border-t border-[var(--border-hairline)] pt-14">
+          <div className="grid items-center gap-8 lg:grid-cols-12">
+            <Reveal className="lg:col-span-4">
+              <span
+                className="inline-block rounded-full border px-3 py-1 text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--accent-soft)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--accent)',
+                }}
+              >
+                Loved by Learners
+              </span>
+              <h2 className="mt-3 text-2xl font-extrabold text-[var(--text-primary)] sm:text-3xl">
+                Real stories. Real progress.
+              </h2>
+              <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                Hear from students using Aptify to sharpen aptitude and ace course assessments.
+              </p>
+
+              <div className="mt-5 flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Previous reviews"
+                  onClick={() => setReviewPage((p) => (p === 0 ? 1 : 0))}
+                  className="btn-secondary !h-9 !w-9 !rounded-full !p-0"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next reviews"
+                  onClick={() => setReviewPage((p) => (p === 1 ? 0 : 1))}
+                  className="btn-secondary !h-9 !w-9 !rounded-full !p-0"
+                >
+                  ›
+                </button>
+              </div>
+            </Reveal>
+
+            <div key={reviewPage} className="animate-question grid gap-4 sm:grid-cols-2 lg:col-span-8">
+              {visibleReviews.map((review) => (
+                <div
+                  key={review.name}
+                  className="surface-card surface-interactive flex h-full flex-col justify-between rounded-2xl p-5 sm:p-6"
+                >
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                        style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                      >
+                        {review.initials}
+                      </span>
+                      <div>
+                        <p className="text-sm font-bold text-[var(--text-primary)]">{review.name}</p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">{review.role}</p>
+                      </div>
+                    </div>
+
+                    <p className="mt-4 text-xs leading-relaxed text-[var(--text-secondary)] sm:text-[13px]">
+                      "{review.quote}"
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex items-center gap-1" style={{ color: 'var(--warning)' }}>
+                    {Array.from({ length: 5 }).map((_, starIdx) => (
+                      <svg key={starIdx} viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <Reveal delay={80}>
           <div
             className="mt-14 flex flex-col items-start justify-between gap-5 rounded-3xl px-6 py-8 sm:flex-row sm:items-center sm:px-10"
             style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
           >
             <div>
-              <h2 className="font-serif-display text-2xl font-semibold">Ready to test your skills?</h2>
+              <h2 className="text-2xl font-extrabold">Ready to test your skills?</h2>
               <p className="mt-1 text-sm opacity-90">
                 {user ? 'Jump straight back into your active dashboard.' : 'Create your verified student account in under a minute.'}
               </p>
             </div>
             <Link
               to={user ? dashboardPath : '/auth?mode=register'}
-              className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-white px-5 text-xs font-bold transition hover:scale-[1.02] sm:h-11 sm:text-sm"
-              style={{ color: '#C6613F' }}
+              className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#12100F] px-6 text-xs font-bold text-white transition hover:scale-[1.02] sm:h-11 sm:text-sm"
             >
               {user ? 'Go to Dashboard →' : 'Create Student Account →'}
             </Link>
@@ -335,8 +593,55 @@ export default function HomePage() {
         </Reveal>
       </section>
 
-      <footer className="border-t border-[var(--border-hairline)] py-6 text-center text-xs text-[var(--text-muted)]">
-        © {new Date().getFullYear()} Aptify · Subject & Aptitude Practice
+      <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/45">
+        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+          <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+            <AptifyLogo size="sm" subtitle="Learn · Practice · Excel" />
+
+            <nav className="flex flex-wrap items-center gap-6 text-xs font-medium text-[var(--text-secondary)]">
+              <button type="button" onClick={scrollToPageTop} className="cursor-pointer transition hover:text-[var(--text-primary)]">
+                Home
+              </button>
+              <a href="#subjects" className="transition hover:text-[var(--text-primary)]">
+                Subjects
+              </a>
+              <a href="#features" className="transition hover:text-[var(--text-primary)]">
+                Features
+              </a>
+              <a href="#reviews" className="transition hover:text-[var(--text-primary)]">
+                Reviews
+              </a>
+              <Link to={practicePath} className="transition hover:text-[var(--text-primary)]">
+                Practice
+              </Link>
+            </nav>
+
+            <div className="flex items-center gap-2">
+              <a
+                href="https://github.com/Maneesh091/Aptify"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Aptify on GitHub"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+                  <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.86.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.72 0 0 .84-.27 2.75 1.05A9.35 9.35 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.41.2 2.46.1 2.72.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.8-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.26 10.26 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z" />
+                </svg>
+              </a>
+              <Link
+                to={user ? dashboardPath : '/auth?mode=register'}
+                className="btn-secondary !h-9 !rounded-full !px-3.5 !text-xs"
+              >
+                {user ? 'Dashboard' : 'Get Started'}
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-5 text-[11px] text-[var(--text-muted)] sm:flex-row">
+            <p>© {new Date().getFullYear()} Aptify. All rights reserved.</p>
+            <p>Timed Aptitude & Course Assessments</p>
+          </div>
+        </div>
       </footer>
     </div>
   );

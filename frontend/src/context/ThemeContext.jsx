@@ -3,11 +3,11 @@ import { flushSync } from 'react-dom';
 
 const ThemeContext = createContext(null);
 
-// Manages Warm Light (parchment) and Warm Dark (charcoal) themes with radial view transitions.
+// Manages Dark (obsidian + coral) and Light (warm alabaster) themes with radial view transitions.
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('aptify_theme');
-    return saved === 'dark' || saved === 'light' ? saved : 'light';
+    return saved === 'dark' || saved === 'light' ? saved : 'dark';
   });
 
   useEffect(() => {

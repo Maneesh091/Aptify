@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Sidebar from './Sidebar.jsx';
+import AptifyLogo from './AptifyLogo.jsx';
 import { HamburgerButton, ThemeToggle, scrollToPageTop } from './UiPrimitives.jsx';
 
 // Classic editorial layout shell pairing the floating sidebar on desktop with a compact mobile header.
@@ -18,15 +19,9 @@ export default function AppShell({ sidebarItems, activeSidebarId, sidebarWidget 
               scrollToPageTop();
             }}
             aria-label="Scroll to top"
-            className="flex cursor-pointer items-center gap-2 text-left"
+            className="flex cursor-pointer items-center text-left"
           >
-            <div
-              className="flex h-8 w-8 items-center justify-center rounded-xl font-serif-display text-sm font-semibold"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
-            >
-              A
-            </div>
-            <span className="font-serif-display text-lg font-semibold text-[var(--text-primary)]">Aptify</span>
+            <AptifyLogo size="sm" />
           </button>
         </div>
 

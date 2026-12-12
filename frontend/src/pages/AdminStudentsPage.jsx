@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
+import UserAvatar from '../components/UserAvatar.jsx';
 import { CalmLoader, TopicMasteryPlot } from '../components/UiPrimitives.jsx';
 
 // Dedicated Admin Students page with animated average-score plot, search, and detail modal.
@@ -88,9 +89,12 @@ export default function AdminStudentsPage() {
                 className="surface-card animate-enter space-y-3 rounded-2xl p-4"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-[var(--text-primary)]">{student.name}</p>
-                    <p className="truncate text-xs text-[var(--text-secondary)]">{student.email}</p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <UserAvatar name={student.name} avatar={student.avatar} size="sm" />
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-[var(--text-primary)]">{student.name}</p>
+                      <p className="truncate text-xs text-[var(--text-secondary)]">{student.email}</p>
+                    </div>
                   </div>
                   <span
                     className="font-mono-timer shrink-0 text-sm font-semibold"
@@ -140,8 +144,13 @@ export default function AdminStudentsPage() {
                 filteredStudents.map((student) => (
                   <tr key={student._id} className="transition-colors hover:bg-[var(--bg-subtle)]/40">
                     <td className="px-5 py-3.5">
-                      <p className="font-medium text-[var(--text-primary)]">{student.name}</p>
-                      <p className="text-xs text-[var(--text-secondary)]">{student.email}</p>
+                      <div className="flex items-center gap-3">
+                        <UserAvatar name={student.name} avatar={student.avatar} size="sm" />
+                        <div>
+                          <p className="font-medium text-[var(--text-primary)]">{student.name}</p>
+                          <p className="text-xs text-[var(--text-secondary)]">{student.email}</p>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-5 py-3.5 font-mono-timer text-xs">{student.enrolledCount}</td>
                     <td className="px-5 py-3.5 font-mono-timer text-xs">{student.completedCount}</td>
@@ -177,11 +186,14 @@ export default function AdminStudentsPage() {
             style={{ boxShadow: 'var(--shadow-float)' }}
           >
             <div className="flex items-start justify-between">
-              <div>
-                <h3 className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">
-                  {selectedStudent.name}
-                </h3>
-                <p className="text-xs text-[var(--text-secondary)]">{selectedStudent.email}</p>
+              <div className="flex items-center gap-3">
+                <UserAvatar name={selectedStudent.name} avatar={selectedStudent.avatar} size="lg" />
+                <div>
+                  <h3 className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">
+                    {selectedStudent.name}
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)]">{selectedStudent.email}</p>
+                </div>
               </div>
               <button type="button" onClick={() => setSelectedStudent(null)} className="btn-secondary !h-8 !px-3 !text-xs">
                 Close

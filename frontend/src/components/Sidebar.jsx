@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import AptifyLogo from './AptifyLogo.jsx';
+import UserAvatar from './UserAvatar.jsx';
+import ProfilePhotoModal from './ProfilePhotoModal.jsx';
 import { ConfirmDialog, ThemeToggle, scrollToPageTop } from './UiPrimitives.jsx';
 
 const ICONS = {
@@ -41,7 +44,17 @@ function NavIcon({ name, className = 'h-5 w-5 shrink-0' }) {
   );
 }
 
-function SidebarContent({ items, activeId, collapsed, onToggleCollapse, onCloseMobile, widget, user, onRequestLogout }) {
+function SidebarContent({
+  items,
+  activeId,
+  collapsed,
+  onToggleCollapse,
+  onCloseMobile,
+  widget,
+  user,
+  onOpenProfileModal,
+  onRequestLogout,
+}) {
   const btnRefs = useRef([]);
   const [pill, setPill] = useState({ top: 0, height: 0, ready: false });
 
@@ -59,13 +72,6 @@ function SidebarContent({ items, activeId, collapsed, onToggleCollapse, onCloseM
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
   }, [items, activeId, collapsed]);
-
-  const initials = (user?.name || 'U')
-    .split(' ')
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 
   return (
     <div className="relative flex h-full flex-col justify-between p-3">
@@ -98,24 +104,13 @@ function SidebarContent({ items, activeId, collapsed, onToggleCollapse, onCloseM
               scrollToPageTop();
             }}
             aria-label="Scroll to top"
-            className="flex min-w-0 cursor-pointer items-center gap-3 text-left"
+            className="flex min-w-0 cursor-pointer items-center text-left"
           >
-            <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl font-serif-display text-lg font-semibold transition-transform duration-200 hover:scale-105"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
-            >
-              A
-            </div>
-            <div
-              className={`overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                collapsed ? 'w-0 opacity-0' : 'w-32 opacity-100'
-              }`}
-            >
-              <p className="truncate font-serif-display text-lg font-semibold text-[var(--text-primary)]">Aptify</p>
-              <p className="truncate text-[11px] text-[var(--text-secondary)]">
-                {user?.role === 'admin' ? 'Admin Workspace' : 'Practice Portal'}
-              </p>
-            </div>
+            <AptifyLogo
+              size="md"
+              iconOnly={collapsed}
+              subtitle={user?.role === 'admin' ? 'Admin Workspace' : 'Practice Portal'}
+            />
           </button>
 
           {onCloseMobile && (
@@ -216,19 +211,35 @@ function SidebarContent({ items, activeId, collapsed, onToggleCollapse, onCloseM
           <ThemeToggle compact={collapsed} />
         </div>
 
-        <div className="flex items-center gap-3 px-1.5 py-1">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] font-serif-display text-xs font-semibold text-[var(--text-primary)]">
-            {initials}
-          </div>
+        <button
+          type="button"
+          onClick={onOpenProfileModal}
+          title="Change profile photo"
+          className="group/nav relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-1.5 py-1.5 text-left transition hover:bg-[var(--bg-subtle)]"
+        >
+          <span className="relative shrink-0">
+            <UserAvatar name={user?.name} avatar={user?.avatar} size="md" />
+            <span
+              className="absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center rounded-full border border-[var(--bg-surface)] text-[9px] opacity-0 transition group-hover/nav:opacity-100"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-ink)' }}
+            >
+              ✎
+            </span>
+          </span>
           <div
             className={`min-w-0 flex-1 overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               collapsed ? 'w-0 opacity-0' : 'opacity-100'
             }`}
           >
             <p className="truncate text-xs font-semibold text-[var(--text-primary)]">{user?.name}</p>
-            <p className="truncate text-[10px] text-[var(--text-secondary)]">{user?.email}</p>
+            <p className="truncate text-[10px] text-[var(--text-secondary)]">Change photo · {user?.email}</p>
           </div>
-        </div>
+          {collapsed && (
+            <span className="sidebar-tooltip surface-card absolute top-1/2 left-full z-50 ml-3 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]">
+              Profile photo
+            </span>
+          )}
+        </button>
 
         <button
           type="button"
@@ -266,6 +277,7 @@ export default function Sidebar({ items = [], activeId, widget = null, mobileOpe
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('aptify_sidebar_collapsed') === '1');
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
     localStorage.setItem('aptify_sidebar_collapsed', collapsed ? '1' : '0');
@@ -306,6 +318,7 @@ export default function Sidebar({ items = [], activeId, widget = null, mobileOpe
             onToggleCollapse={() => setCollapsed((c) => !c)}
             widget={widget}
             user={user}
+            onOpenProfileModal={() => setProfileOpen(true)}
             onRequestLogout={() => setConfirmLogout(true)}
           />
         </div>
@@ -331,6 +344,10 @@ export default function Sidebar({ items = [], activeId, widget = null, mobileOpe
             onCloseMobile={() => setMobileOpen(false)}
             widget={widget}
             user={user}
+            onOpenProfileModal={() => {
+              setMobileOpen(false);
+              setProfileOpen(true);
+            }}
             onRequestLogout={() => setConfirmLogout(true)}
           />
         </div>
@@ -345,6 +362,8 @@ export default function Sidebar({ items = [], activeId, widget = null, mobileOpe
         onConfirm={handleLogout}
         onCancel={() => setConfirmLogout(false)}
       />
+
+      <ProfilePhotoModal open={profileOpen} onClose={() => setProfileOpen(false)} />
     </>
   );
 }
